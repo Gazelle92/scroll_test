@@ -1,0 +1,774 @@
+@import "tailwindcss";
+@import "../styles/pretendard-medium.css";
+
+/*
+ * MediaALT design tokens — docs/TOKENS.md 기준.
+ * 컴포넌트에서는 px·hex를 직접 쓰지 않고 아래 토큰 유틸리티만 쓴다.
+ */
+@theme {
+  /* 기본 스케일 초기화: 정의한 토큰 외 값은 만들지 않는다 */
+  --color-*: initial;
+  --text-*: initial;
+  --font-*: initial;
+  --font-weight-*: initial;
+  --spacing-*: initial;
+  --spacing: initial;
+  --breakpoint-*: initial;
+
+  /* Breakpoints (layout switch at lg) */
+  --breakpoint-md: 48rem; /* 768 */
+  --breakpoint-lg: 64rem; /* 1024 */
+  --breakpoint-xl: 90rem; /* 1440 */
+  --breakpoint-2xl: 120rem; /* 1920 */
+
+  /* Colors */
+  --color-brand: #fa4e0a;
+  --color-black: #000000;
+  --color-white: #ffffff;
+  --color-bg: #e5e5e5;
+  --color-muted: #999999;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+  /* Cursor glass pill */
+  --color-white-10: rgb(255 255 255 / 0.1);
+  --color-white-21: rgb(255 255 255 / 0.21);
+
+  /* Font families & weight (Medium only) */
+  --font-sans: "Pretendard", system-ui, sans-serif;
+  --font-display: var(--font-asta), "Pretendard", system-ui, sans-serif;
+  --font-weight-medium: 500;
+
+  /* Type scale — fluid 360 → 1560, 1560보다 넓은 화면에서는 레이아웃과 같은 비율로 계속 커진다(최대 1.6배) */
+  --text-display-l: max(clamp(2.25rem, 1.05rem + 5.333vw, 6.25rem), min(6.4103vw, 160.0px));
+  --text-display-l--line-height: 1.1;
+  --text-display-l--letter-spacing: -0.015em;
+  --text-display-m: max(clamp(1.75rem, 1.15rem + 2.667vw, 3.75rem), min(3.8462vw, 96.0px));
+  --text-display-m--line-height: 1.1;
+  --text-display-m--letter-spacing: -0.015em;
+  --text-display-s: max(clamp(1.5rem, 1.05rem + 2vw, 3rem), min(3.0769vw, 76.8px));
+  --text-display-s--line-height: 1.2;
+  --text-display-s--letter-spacing: -0.015em;
+  /* display-xs: 360 20px → 1560 32px(docs/TOKENS.md) — Work 작품 제목·Load More에서 처음 씀(12/14) */
+  --text-display-xs: max(clamp(1.25rem, 1.025rem + 1vw, 2rem), min(2.0513vw, 51.2px));
+  --text-display-xs--line-height: 1.5;
+  --text-display-xs--letter-spacing: -0.015em;
+  --text-display-2xs: max(clamp(0.875rem, 0.7625rem + 0.5vw, 1.25rem), min(1.2821vw, 32.0px));
+  --text-display-2xs--line-height: 1.5;
+  --text-display-2xs--letter-spacing: -0.015em;
+  --text-body-xl: max(clamp(1rem, 0.85rem + 0.6667vw, 1.5rem), min(1.5385vw, 38.4px));
+  --text-body-xl--line-height: 1.5;
+  --text-body-l: max(clamp(0.875rem, 0.70625rem + 0.75vw, 1.4375rem), min(1.4744vw, 36.8px));
+  --text-body-l--line-height: 1.5;
+  --text-body-m: max(clamp(0.75rem, 0.6375rem + 0.5vw, 1.125rem), min(1.1538vw, 28.8px));
+  --text-body-m--line-height: 1.6;
+  --text-body-s: max(clamp(0.625rem, 0.5125rem + 0.5vw, 1rem), min(1.0256vw, 25.6px));
+  --text-body-s--line-height: 1.5;
+  --text-body-xs: max(clamp(0.5625rem, 0.478rem + 0.375vw, 0.84375rem), min(0.8654vw, 21.6px));
+  --text-body-xs--line-height: 1.5;
+  /* body-2xs: body-xs보다 한 단계 작게(같은 비율 1.5배) — 360 8px → 1560 12px(피그마 Contact 영문 라벨). 신규 12/14 */
+  --text-body-2xs: max(clamp(0.5rem, 0.425rem + 0.3333vw, 0.75rem), min(0.7692vw, 19.2px));
+  --text-body-2xs--line-height: 1.5;
+
+  /* Spacing scale (name = px) */
+  --spacing-0: 0px;
+  --spacing-4: 4px;
+  --spacing-8: 8px;
+  --spacing-12: 12px;
+  --spacing-16: 16px;
+  --spacing-20: 20px;
+  --spacing-24: 24px;
+  --spacing-32: 32px;
+  --spacing-40: 40px;
+  --spacing-48: 48px;
+  --spacing-64: 64px;
+  --spacing-80: 80px;
+  --spacing-96: 96px;
+  --spacing-120: 120px;
+  --spacing-160: 160px;
+  --spacing-200: 200px;
+
+  /* Layout tokens as spacing utilities: px-gutter, max-w-narrow, h-gnb, py-section … */
+  --spacing-gutter: var(--gutter);
+  --spacing-gnb: var(--gnb-h);
+  --spacing-section: var(--section-y);
+  --spacing-footer-gap: var(--footer-gap);
+  --spacing-diamond: var(--diamond);
+  --spacing-cursor-lg: 40px;
+  --spacing-icon: 24px;
+  --container-site: 1920px;
+
+  /* Aspect ratios */
+  --aspect-video: 16 / 9;
+  --aspect-footer-logo: 1200 / 309;
+  --aspect-hero: 1560 / 800;
+  --aspect-hero-m: 360 / 340;
+
+  /* Blur */
+  --blur-glass: 6px;
+
+  /* Motion */
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Layout tokens — mobile first, desktop structure from lg (1024) */
+:root {
+  --gutter: 20px;
+  --layout-narrow: calc(100% - 2 * var(--gutter));
+  --layout-wide: calc(100% - 2 * var(--gutter));
+  --gnb-h: 69px;
+  --logo-w: 50px; /* 로고 글자 높이가 메뉴 글자보다 많이 크지 않게(고객 피드백 11/20) */
+  --diamond: 7px;
+  --section-y: 40px;
+  --footer-gap: 0px;
+  --grid-cols: 4;
+  --grid-gap: 20px;
+}
+
+@media (min-width: 48rem) {
+  :root {
+    --grid-cols: 8;
+  }
+}
+
+@media (min-width: 64rem) {
+  :root {
+    /* 1560 시안 기준 비율 축소 — 1560에서 1:1 */
+    --gutter: min(3.8462vw, 60px);
+    --layout-narrow: 76.923%; /* 1200 / 1560 */
+    --layout-wide: 92.308%; /* 1440 / 1560 */
+    --gnb-h: min(6.4103vw, 160px);
+    /* 로고 80px(글자 높이 약 26px) — 메뉴(본문 L, 1560에서 23px) 글자보다 조금만 크게(고객 피드백 11/20) */
+    --logo-w: min(5.1282vw, 128px);
+    /* 마름모 12px(1560 기준) — 글자 크기를 키운 만큼 함께 키워 시안의 비율로(고객 피드백 11/20), 넓은 화면에선 글자처럼 커진다 */
+    --diamond: max(9px, min(0.7692vw, 19.2px));
+    --section-y: 80px;
+    --footer-gap: 120px;
+    --grid-cols: 12;
+  }
+}
+
+@layer base {
+  html {
+    background: var(--color-bg);
+    color: var(--color-black);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    font-weight: var(--font-weight-medium);
+    word-break: keep-all;
+  }
+
+  ::selection {
+    background: var(--color-brand);
+    color: var(--color-white);
+  }
+}
+
+/* Lenis smooth scroll */
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+.lenis.lenis-smooth [data-lenis-prevent] {
+  overscroll-behavior: contain;
+}
+.lenis.lenis-stopped {
+  overflow: hidden;
+}
+
+@utility container-narrow {
+  width: var(--layout-narrow);
+  margin-inline: auto;
+}
+
+@utility container-wide {
+  width: var(--layout-wide);
+  margin-inline: auto;
+}
+
+/* Logo: supplied PNG used as a mask so it follows currentColor (SVG 원본 수령 시 교체) */
+@utility logo {
+  display: block;
+  width: var(--logo-w);
+  aspect-ratio: 132 / 55;
+  background-color: currentColor;
+  mask: url("/images/brand/logo-mask.png") no-repeat left center / contain;
+}
+
+/* Home/About 섹션 그리드 (lg:grid와 함께 사용): 데스크톱은 wide 폭 12단(단 간격 0) — 라벨 1단, 본문 2~11단 */
+@utility section-grid {
+  width: var(--layout-wide);
+  margin-inline: auto;
+  @media (min-width: 64rem) {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+
+/* 육안 상단 맞춤: 글자 위쪽 빈 공간(줄 간격 절반 + 대문자 위 여백)을 잘라 박스 윗선 = 대문자 윗선.
+   크기가 다른 라벨·제목·목록·이미지를 같은 줄에 두면 눈에 보이는 윗선이 맞는다. */
+@utility cap-top {
+  text-box: trim-start cap alphabetic;
+}
+
+/* Partners marquee: 트랙 안에 같은 목록 2벌 → -50% 이동으로 무한 반복 */
+@keyframes marquee {
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@utility animate-marquee {
+  animation: marquee var(--marquee-duration, 40s) linear infinite;
+  will-change: transform;
+}
+
+/* Work 목록 썸네일 → 상세 맨 위 영상 화면 전환(WorkList·WorkDetail의 ViewTransition share="morph").
+   부드럽게 커지며 자리 잡고, 중간에 살짝 흐려져 크기가 바뀌는 순간의 거친 픽셀을 감춘다. 동작 줄이기면 바로 이동 */
+::view-transition-group(.morph) {
+  animation-duration: 0.9s;
+  animation-timing-function: var(--ease-out-expo);
+}
+::view-transition-image-pair(.morph) {
+  animation-name: work-morph-blur;
+}
+@keyframes work-morph-blur {
+  30% {
+    filter: blur(3px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
+/* 버튼 호버(Codrops Button Hover Styles 10번 "Telesto" 방식 — 사용자 지시 12/14):
+   검정 면이 화살표 모양으로 왼쪽에서 밀고 들어와 버튼을 덮고, 글자는 오른쪽으로 빠졌다가 왼쪽에서 다시 들어온다.
+   손을 떼면 검정 면이 오른쪽으로 빠져나간다. 마크업: <button class="button-sweep"><span><span>글자</span></span></button> */
+.button-sweep {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+.button-sweep > span {
+  position: relative;
+  z-index: 1;
+  display: block;
+  overflow: hidden;
+}
+.button-sweep > span > span {
+  display: block;
+}
+.button-sweep::before,
+.button-sweep::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--color-black);
+}
+.button-sweep::before {
+  width: 135%;
+  clip-path: polygon(75% 0, 100% 50%, 75% 100%, 0 100%, 0 0);
+  transform: translate3d(-100%, 0, 0);
+}
+.button-sweep::after {
+  width: 105%;
+  transform: translate3d(100%, 0, 0);
+  transition: transform 0.3s cubic-bezier(0.7, 0, 0.2, 1);
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .button-sweep:is(:hover, :focus-visible)::before {
+    transform: translate3d(0, 0, 0);
+    transition: transform 0.3s cubic-bezier(0.7, 0, 0.2, 1);
+  }
+  .button-sweep:is(:hover, :focus-visible)::after {
+    transform: translate3d(0, 0, 0);
+    transition: transform 0.01s cubic-bezier(0.7, 0, 0.2, 1) 0.3s;
+  }
+  .button-sweep:is(:hover, :focus-visible) > span > span {
+    animation:
+      button-text-out 0.1s ease forwards,
+      button-text-in 0.3s ease 0.2s forwards;
+  }
+}
+@keyframes button-text-out {
+  to {
+    transform: translate3d(105%, 0, 0);
+  }
+}
+@keyframes button-text-in {
+  from {
+    transform: translate3d(-100%, 0, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* Contact 선택 칸(ContactForm): 지원 브라우저(크롬 135+)는 펼친 목록도 피그마처럼 — 오렌지 1px 테두리·회색 바탕,
+   가리킨·고른 줄은 오렌지 바탕 흰 글자. 미지원 브라우저는 기본 목록. 안내 문구(값 없음)일 때 글자는 회색 */
+.field-select:has(option[value=""]:checked) {
+  color: var(--color-muted);
+}
+@supports (appearance: base-select) {
+  .field-select,
+  .field-select::picker(select) {
+    appearance: base-select;
+  }
+  .field-select {
+    display: flex;
+    align-items: center;
+    gap: 0.5em;
+    padding-right: 1em;
+  }
+  /* 목록이 열려 있는 동안 위 칸도 오렌지(사용자 지시 12/14) */
+  .field-select:open {
+    border-color: var(--color-brand);
+  }
+  /* 오렌지 삼각형을 칸 안 아이콘으로 — 목록이 열리면 위로 돌아간다(사용자 지시 12/14). 칸 밖 SVG 삼각형은 미지원 브라우저용 */
+  .field-select + svg {
+    display: none;
+  }
+  .field-select::picker-icon {
+    content: "";
+    margin-left: auto;
+    width: 0.875em;
+    height: 0.8125em;
+    background: var(--color-brand);
+    clip-path: polygon(0 0, 100% 0, 50% 93.2%);
+    transition: rotate 0.7s cubic-bezier(0.25, 1, 0.5, 1);
+  }
+  .field-select:open::picker-icon {
+    rotate: 180deg;
+  }
+  /* 목록은 화면 아래 공간이 모자라도 위로 뒤집지 않고 항상 칸 아래로 연다(사용자 지시 12/14) —
+     공간이 모자라면 여는 순간 페이지를 그만큼 내린다(ContactForm openBelow) */
+  .field-select::picker(select) {
+    position-try-fallbacks: none;
+    position-try-order: normal;
+    margin-top: 4px;
+    border: 1px solid var(--color-brand);
+    background: var(--color-bg);
+    /* 목록 맨 위·맨 아래 여백 0.625em(1560에서 10px) — 줄 사이는 그대로 두고 위아래만 넉넉하게(사용자 지시 12/14) */
+    padding: 0.625em 0;
+    /* 열 때: 0.7초 동안 위에서 아래로 펼쳐지며 살짝 내려앉고(처음부터 너무 빠르지 않은 부드러운 감속 — 사용자 지시 12/14
+       "딱딱함"), 항목은 위에서부터 차례로 스며들 듯 나타난다. 닫을 때는 0.25초로 짧게 접힌다 */
+    clip-path: inset(0 0 100% 0);
+    opacity: 0;
+    translate: 0 -0.375em;
+    transition:
+      clip-path 0.25s ease-out,
+      opacity 0.25s ease-out,
+      translate 0.25s ease-out,
+      display 0.25s allow-discrete,
+      overlay 0.25s allow-discrete;
+  }
+  .field-select:open::picker(select) {
+    clip-path: inset(0);
+    opacity: 1;
+    translate: 0 0;
+    transition:
+      clip-path 0.7s cubic-bezier(0.25, 1, 0.5, 1),
+      opacity 0.45s ease-out,
+      translate 0.7s cubic-bezier(0.25, 1, 0.5, 1),
+      display 0.7s allow-discrete,
+      overlay 0.7s allow-discrete;
+  }
+  @starting-style {
+    .field-select:open::picker(select) {
+      clip-path: inset(0 0 100% 0);
+      opacity: 0;
+      translate: 0 -0.375em;
+    }
+  }
+  .field-select:open option {
+    transition:
+      opacity 0.5s ease-out,
+      translate 0.6s cubic-bezier(0.25, 1, 0.5, 1);
+    /* 항목마다 0.035초씩 늦게(첫 항목 = 안내 문구 다음, 2번째) — sibling-index() 미지원이면 한꺼번에 */
+    transition-delay: 0.05s;
+    transition-delay: calc(sibling-index() * 0.035s);
+  }
+  @starting-style {
+    .field-select:open option {
+      opacity: 0;
+      translate: 0 -0.5em;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .field-select::picker(select),
+    .field-select::picker-icon,
+    .field-select:open option {
+      transition: none !important;
+    }
+  }
+  /* 줄 위아래 여백 0.375em(1560에서 6px, 피그마 그대로) */
+  .field-select option {
+    padding: 0.375em 1em;
+    color: var(--color-black);
+  }
+  .field-select option::checkmark {
+    display: none;
+  }
+  .field-select option:is(:hover, :focus-visible, :checked) {
+    background: var(--color-brand);
+    color: var(--color-white);
+    outline: none;
+  }
+}
+
+@utility grid-layout {
+  display: grid;
+  grid-template-columns: repeat(var(--grid-cols), minmax(0, 1fr));
+  column-gap: var(--grid-gap);
+}
+
+/* About 헤드라인 색(HomeSections): 히어로 배경과 같은 오렌지 그라데이션(왼쪽 짙은 붉은 오렌지 → 오른쪽 밝은 오렌지).
+   줄([data-ink-paint])마다 같은 크기의 그라데이션을 섹션 왼쪽 기준 자리에 두어 두 줄이 한 그라데이션으로 보인다
+   (섹션 = 컨테이너, cqw). 라벨은 검정(고객 피드백 11/24).
+   헤드라인이 화면 가운데쯤에 올 때까지 오렌지였다가, 화면 위로 넘어갈 때까지 스크롤 진행도에 맞춰 천천히 검정이 된다.
+   스크롤 연동 미지원·동작 줄이기면 처음부터 검정 */
+@property --ink {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 1;
+}
+[data-ink-scope] {
+  container-type: inline-size;
+}
+[data-ink] {
+  view-timeline-name: --ink-view;
+}
+[data-ink-paint] {
+  --ink-span: 100cqw; /* 모바일: 헤드라인이 섹션 왼쪽에서 시작 */
+  background-size: var(--ink-span) 100%;
+  background-repeat: no-repeat;
+  background-image: linear-gradient(
+    100deg,
+    color-mix(in oklab, var(--color-black) calc(var(--ink) * 100%), #c8320a),
+    color-mix(in oklab, var(--color-black) calc(var(--ink) * 100%), var(--color-brand)) 55%,
+    color-mix(in oklab, var(--color-black) calc(var(--ink) * 100%), #ff9b55)
+  );
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+}
+@media (min-width: 64rem) {
+  /* 그라데이션은 섹션 1단부터 헤드라인 끝(11단)까지 — 헤드라인은 2단에서 시작해 1단 몫만큼 당겨 둔다 */
+  [data-ink-paint] {
+    --ink-span: calc(100cqw * 11 / 12);
+    background-position-x: calc(100cqw / -12);
+  }
+}
+@keyframes ink-to-black {
+  from {
+    --ink: 0;
+  }
+  to {
+    --ink: 1;
+  }
+}
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    [data-ink] {
+      animation: ink-to-black linear both;
+      animation-timeline: --ink-view;
+      /* 헤드라인이 화면 가운데보다 조금 아래에 올 때부터 천천히 검어져(고객 피드백 11/18: 너무 빨리 바뀜),
+         화면 위로 40% 넘어갈 때 완전히 검정 — 데스크톱 스크롤 약 600px 동안 */
+      animation-range: cover 35% exit 40%;
+    }
+  }
+}
+
+/* About 카드 스택(components/about/AboutStack) — 피그마 5855:248(기본) · 5866:238(호버) · 5858:239(모바일).
+   카드는 실제 16:9이고, 보이는 부분(+아래 카드에 덮이는 부분)을 위가 넓고 아래가 좁은 사다리꼴로 자른다
+   (아래 끝에서 양옆 카드 폭의 2.2%씩 — 1560에서 640 → 612). 길이는 모두 카드 폭(--w)에 대한 비율이라 화면 폭에 비례한다.
+   기본: 위 여백 뒤로 같은 간격(--step)으로 쌓이고 아래 카드가 위 카드를 덮는다. 띠 높이 = 마지막 카드 띠 끝.
+   올린 카드(lifted, 모바일은 탭): 카드 높이의 2/3(--reveal)가 보이게 올라오며 1.03배 + 진한 그림자.
+   위 카드(pressed): 맨 위(--min-top)부터 올린 카드 위까지 좁은 같은 간격(--pstep)으로 눌린다. 아래 카드(rest)는 그대로 —
+   맨 위 몇 장은 눌린 간격이 --press보다 좁아질 만큼 자리가 모자라, 아래 카드가 모자란 만큼(--shift) 내려간다
+   (피그마 호버 샘플 5번 카드의 배치와 같은 규칙). */
+[data-alt-stack] {
+  container-type: inline-size;
+  view-timeline-name: --alt-stack;
+}
+[data-alt-stack-stage] {
+  /* 모바일(피그마 상자 320 · 카드 228): 위 여백 6, 간격 19, 덮임 7, 띠 높이 180 */
+  --w: 71.25cqw;
+  --pad: 0.0263;
+  --step: 0.0833;
+  --overlap: 0.0307;
+  --h: 0.7895;
+  --press: 0.0344;
+  --min-top: 0.0263;
+  --reveal: 0.375;
+  --lift: 1.03;
+  --taper: 0.021875;
+  --shift: calc(var(--on) * max(0, var(--min-top) + var(--k) * var(--press) + var(--reveal) - var(--pad) - (var(--k) + 1) * var(--step)));
+  --lifted-top: calc(var(--pad) + (var(--k) + 1) * var(--step) + var(--shift) - var(--reveal));
+  --pstep: calc((var(--lifted-top) - var(--min-top)) / max(var(--k), 1));
+  position: relative;
+  height: calc(var(--h) * var(--w));
+}
+@media (min-width: 64rem) {
+  [data-alt-stack-stage] {
+    /* 데스크톱(1560에서 카드 640): 위 여백 40, 간격 58, 덮임 20, 띠 높이 582 / 호버: 눌린 간격 22, 맨 위 28, 보이는 높이 241 */
+    --w: 41.0256cqw;
+    --pad: 0.0625;
+    --step: 0.090625;
+    --overlap: 0.03125;
+    --h: 0.909375;
+    --press: 0.034375;
+    --min-top: 0.04375;
+    --reveal: 0.3765625;
+  }
+}
+[data-alt-card] {
+  --top: calc(var(--pad) + var(--i) * var(--step) + var(--shift));
+  --vis: var(--step);
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: var(--w);
+  aspect-ratio: 16 / 9;
+  translate: -50% calc(var(--top) * var(--w));
+  transform-origin: 50% 0;
+  /* 그림자는 위쪽(뒤 카드 쪽)으로 드리운다 */
+  filter: drop-shadow(0 calc(-0.01 * var(--w)) calc(0.018 * var(--w)) color-mix(in srgb, var(--color-black) 55%, transparent));
+  pointer-events: none;
+  transition:
+    translate 0.8s var(--ease-out-expo),
+    scale 0.8s var(--ease-out-expo),
+    filter 0.8s var(--ease-out-expo);
+}
+[data-alt-card="lifted"] {
+  --top: var(--lifted-top);
+  --vis: calc(var(--reveal) / var(--lift));
+  scale: var(--lift);
+  filter: drop-shadow(0 calc(-0.016 * var(--w)) calc(0.05 * var(--w)) color-mix(in srgb, var(--color-black) 85%, transparent));
+}
+[data-alt-card="pressed"] {
+  --top: calc(var(--min-top) + var(--i) * var(--pstep));
+  --vis: var(--pstep);
+}
+[data-alt-card-face] {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    calc(100% - var(--taper) * var(--w)) calc((var(--vis) + var(--overlap)) * var(--w)),
+    calc(var(--taper) * var(--w)) calc((var(--vis) + var(--overlap)) * var(--w))
+  );
+  transition: clip-path 0.8s var(--ease-out-expo);
+}
+
+/* About 배경 전환(고객 코멘트 "스크롤 시 배경 전환 모션"): 카드 스택이 화면에 들어오면 이미지 시퀀스 뒤 검정 판이 나타나
+   페이지 배경이 회색 → 검정으로 바뀌어 보이고(스택이 다 들어왔을 때 검정), 스택이 화면 위로 빠져나가며 다시 회색.
+   스크롤 연동 미지원·동작 줄이기면 회색 그대로 */
+[data-alt-dark] {
+  opacity: 0;
+}
+@keyframes alt-dark {
+  entry 25% {
+    opacity: 0;
+  }
+  entry 100%,
+  exit 0% {
+    opacity: 1;
+  }
+  exit 75% {
+    opacity: 0;
+  }
+}
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    [data-alt-zone] {
+      timeline-scope: --alt-stack;
+    }
+    [data-alt-dark] {
+      animation: alt-dark linear both;
+      animation-timeline: --alt-stack;
+    }
+  }
+}
+
+/* 강조 다이아몬드(Footer Contact) — 2.4초마다 반복(고객 피드백 11/20: 너무 빨라 벌렁거림 → 천천히, 다음 선까지 쉬는 틈).
+   - 테두리 선: 채운 다이아몬드 가장자리에서 서서히 나타나 약 1.1초 동안 1.5배까지 부드럽게 퍼지며 사라지고,
+     다음 선이 나오기까지 약 1초 쉰다(퍼짐·사라짐을 따로 움직여 끊기는 지점이 없다).
+   - 채운 다이아몬드: 선이 나온 뒤 0.88배로 천천히 작아졌다가, 다음 선이 나오기 전에 천천히 원래 크기로 돌아온다. */
+@keyframes diamond-ripple-grow {
+  0% {
+    transform: scale(1);
+    animation-timing-function: cubic-bezier(0.25, 0.5, 0.3, 1);
+  }
+  45%,
+  100% {
+    transform: scale(1.5);
+  }
+}
+@keyframes diamond-ripple-fade {
+  0% {
+    opacity: 0;
+  }
+  7%,
+  20% {
+    opacity: 1;
+  }
+  55%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes diamond-beat {
+  0%,
+  5% {
+    transform: scale(1);
+  }
+  30%,
+  55% {
+    transform: scale(0.88);
+  }
+  88%,
+  100% {
+    transform: scale(1);
+  }
+}
+@utility animate-ripple {
+  animation:
+    diamond-ripple-grow 2.4s linear infinite,
+    diamond-ripple-fade 2.4s ease-in-out infinite;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+    opacity: 0;
+  }
+}
+@utility animate-diamond-beat {
+  animation: diamond-beat 2.4s ease-in-out infinite;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+/* 화면 진입 등장(components/motion/Reveal)의 숨김 모양 — 재생은 Web Animations가 한다.
+   글자: 투명하게 숨겨 두었다가 줄마다 아래에서 올라온다. 상자: 가운데의 좁은 평행사변형만 보임 → 좌우로 퍼짐. */
+html.reveal-on [data-reveal] {
+  opacity: 0;
+}
+html.reveal-on [data-spread] {
+  clip-path: polygon(31.9% 0%, 41.9% 0%, 68.1% 100%, 58.1% 100%);
+}
+/* 모션 시안 /1·/2·/4는 등장 모션을 시안이 직접 건다(components/variants) — 기본 숨김 모양을 끈다 */
+html.reveal-on [data-own-motion] [data-reveal] {
+  opacity: 1;
+}
+html.reveal-on [data-own-motion] [data-spread] {
+  clip-path: none;
+}
+
+/* 푸터 로고 진입 모션(FooterLogo): 접힌 작은 로고 → 가로로 펼침. 빠르기는 고객 Logoplay 영상(11/16)에서 잰 값 —
+   0.05초 멈춘 뒤 0.65초, 천천히 출발해 길게 감속 */
+/* 펼침: 본문이 거의 다 걷히면 틈 없이 바로 0.8초(고객 피드백 11/20 반쯤 걷혔을 때 급하게 끝남 → 12/2 틈이 있고 너무 느림) */
+[data-footer-logo] [data-piece] {
+  clip-path: var(--clip, none);
+  transition:
+    transform 0.8s cubic-bezier(0.4, 0, 0.05, 1),
+    clip-path 0.8s cubic-bezier(0.4, 0, 0.05, 1);
+}
+[data-footer-logo][data-instant] [data-piece] {
+  transition: none;
+}
+[data-footer-logo][data-state="closed"] [data-piece] {
+  transform: translateX(var(--from-x, 0));
+  clip-path: var(--from-clip, none);
+}
+
+/* 홈 첫 진입 로딩 중: 스크롤 잠금 + GNB 숨김 (서버 렌더 단계부터 적용) */
+html:has([data-hero-intro="pending"]) {
+  overflow: hidden;
+}
+html:has([data-hero-intro="pending"]) header {
+  opacity: 0;
+}
+
+/* 오버레이 스크롤바 (HUMMMAN 공통 규칙): 기본 스크롤바를 숨겨 화면 폭이 흔들리지 않게 하고,
+   스크롤·오버·드래그 때만 얇은 막대가 나타난다. 터치 기기는 기본 스크롤바 유지 */
+html.has-custom-scrollbar,
+html.has-custom-scrollbar body {
+  scrollbar-width: none;
+}
+html.has-custom-scrollbar::-webkit-scrollbar,
+html.has-custom-scrollbar body::-webkit-scrollbar {
+  display: none;
+}
+.c-scrollbar {
+  position: fixed;
+  top: 0;
+  right: 0;
+  z-index: 55;
+  width: 11px;
+  height: 100%;
+  opacity: 0;
+  mix-blend-mode: difference;
+  transform-origin: right center;
+  transition: transform 0.3s, opacity 0.3s;
+}
+.c-scrollbar:hover {
+  transform: scaleX(1.45);
+}
+.c-scrollbar:hover,
+.c-scrollbar.is-scrolling,
+.has-scroll-dragging .c-scrollbar {
+  opacity: 1;
+}
+.c-scrollbar.is-disabled {
+  opacity: 0 !important;
+  pointer-events: none;
+}
+.c-scrollbar-thumb {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 7px;
+  margin: 2px;
+  border-radius: 10px;
+  background-color: var(--color-white);
+  opacity: 0.6;
+  will-change: transform;
+}
+@media (hover: none) {
+  .c-scrollbar {
+    display: none;
+  }
+  html.has-custom-scrollbar,
+  html.has-custom-scrollbar body {
+    scrollbar-width: auto;
+  }
+}
+
+/* Custom cursor: hide the native one only while ours is active */
+html.has-custom-cursor,
+html.has-custom-cursor * {
+  cursor: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

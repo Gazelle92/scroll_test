@@ -1,0 +1,52 @@
+/*
+ * /home-v2 전용 — Home과 같은 화면에 premotio.com 모션 느낌을 입힌 시안(components/home-v2/MotionV2).
+ * 페이지를 옮겨도 이 스타일시트는 문서에 남으므로, 모든 규칙을 이 페이지 감싸개 [data-motion-v2="home"] 안으로 한정한다
+ * (/about-v2도 [data-motion-v2]를 쓴다). GNB 숨김 빠르기·쇼릴 키프레임은 v2 공통(components/motion-v2/motion-v2.css).
+ */
+
+/* 큰 제목(Specialize in)·Showreel은 MotionV2가 따로 움직이고 기존 화면 진입 모션(Reveal)은 둘을 건너뛰므로, 숨김 모양을 끈다.
+   나머지(섹션 라벨·About 본문·Services 목록·파트너 줄)는 "/"와 같이 Reveal이 움직인다 */
+html.reveal-on [data-motion-v2="home"] h2[data-reveal] {
+  opacity: 1;
+}
+html.reveal-on [data-motion-v2="home"] [data-spread] {
+  clip-path: none;
+}
+
+/* About 헤드라인: 글자를 나누면(MotionV2) 줄마다 칠하던 그라데이션을 글자마다 칠한다.
+   globals.css [data-ink-paint]와 같은 그라데이션·크기·자리 — 글자마다 줄 왼쪽에서 떨어진 거리(--v2-dx)만큼 당겨
+   두 줄이 여전히 한 그라데이션으로 보이고, 스크롤 진행도(--ink)에 맞춰 검정으로 바뀌는 것도 그대로다 */
+[data-motion-v2="home"] [data-ink-paint][data-v2-split] {
+  background-image: none;
+}
+[data-motion-v2="home"] [data-ink-paint] [data-v2-move] {
+  --v2-ink-x: 0px;
+  background-size: var(--ink-span) 100%;
+  background-repeat: no-repeat;
+  background-position-x: calc(var(--v2-ink-x) - var(--v2-dx, 0px));
+  background-image: linear-gradient(
+    100deg,
+    color-mix(in oklab, var(--color-black) calc(var(--ink) * 100%), #c8320a),
+    color-mix(in oklab, var(--color-black) calc(var(--ink) * 100%), var(--color-brand)) 55%,
+    color-mix(in oklab, var(--color-black) calc(var(--ink) * 100%), #ff9b55)
+  );
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+}
+@media (min-width: 64rem) {
+  [data-motion-v2="home"] [data-ink-paint] [data-v2-move] {
+    --v2-ink-x: calc(100cqw / -12);
+  }
+}
+
+/* Showreel: 화면에 들어오는 동안 스크롤에 맞춰 0.66 → 1배, 모서리 20px → 0(키프레임 v2-reel) */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    [data-motion-v2="home"] [data-spread] {
+      animation: v2-reel linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 100%;
+    }
+  }
+}

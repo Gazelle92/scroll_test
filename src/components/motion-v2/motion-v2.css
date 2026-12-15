@@ -1,0 +1,24 @@
+/*
+ * v2 모션 시안(/home-v2, /about-v2) 공통 — MotionV2Root가 불러온다.
+ * 페이지를 옮겨도 이 스타일시트는 문서에 남으므로, GNB는 v2 페이지가 화면에 있는 동안만 붙는 html[data-motion-v2-on]으로,
+ * 본문은 각 페이지 CSS에서 [data-motion-v2="페이지 이름"]으로 한정한다.
+ */
+
+@media (prefers-reduced-motion: no-preference) {
+  /* GNB: 아래로 스크롤하면 숨고 위로 스크롤하면 나타나는 이동을 0.45초로(곡선은 같은 expo-out) */
+  html[data-motion-v2-on] header {
+    transition-duration: 0.45s;
+  }
+}
+
+/* 쇼릴(Home)·제작 필름(About): 화면에 들어오는 동안 스크롤에 맞춰 0.66 → 1배, 모서리 20px → 0 — 거는 곳은 각 페이지 CSS */
+@keyframes v2-reel {
+  from {
+    scale: 0.66;
+    border-radius: 20px;
+  }
+  to {
+    scale: 1;
+    border-radius: 0;
+  }
+}

@@ -1,0 +1,58 @@
+/*
+ * /about-v2 전용 — About과 같은 화면에 premotio.com 모션 느낌을 입힌 시안(components/about-v2/AboutMotion).
+ * 페이지를 옮겨도 이 스타일시트는 문서에 남으므로, 모든 규칙을 이 페이지 감싸개 [data-motion-v2="about"] 안으로 한정한다
+ * ("/about"은 그대로). GNB 숨김 빠르기·필름 키프레임은 v2 공통(components/motion-v2/motion-v2.css).
+ */
+
+/* GNB 메뉴 첫 등장: 이 페이지는 GNB가 처음부터 보여, 글자를 나눠(engine) 아래에서 올리기 전에 원래 글자가 먼저 보였다가
+   사라지는 깜빡임이 생긴다 — 이 페이지가 화면에 있는 동안(떠나면 감싸개에 data-v2-off) 나누기 전 메뉴 글자를 숨겨 둔다.
+   동작 줄이기면 reveal-on이 없어 그대로 보인다 */
+html.reveal-on:has([data-motion-v2="about"]:not([data-v2-off])) header nav a:not(:has([data-v2-move])) {
+  opacity: 0;
+}
+
+/* 큰 제목 4개: 글자를 나눈 뒤(AboutMotion)에야 제목을 보인다 — 그 전에는 Reveal 숨김(투명) 그대로라 첫 그림에 번쩍이지 않고,
+   나눈 뒤에는 글자마다 숨겨 두었다가 스프링으로 올린다. 기존 글자 등장(Reveal)은 이 제목들을 건너뛴다 */
+html.reveal-on [data-motion-v2="about"] [data-title][data-v2-split] {
+  opacity: 1;
+}
+
+/* 사진 상자: Reveal의 평행사변형 퍼짐을 끈다(이 페이지는 AboutMotion이 움직이고, Reveal은 건너뛴다).
+   히어로 사진 3장은 첫 그림부터 닫힌 채로 두었다가 위에서부터 아래로 연다 */
+html.reveal-on [data-motion-v2="about"] [data-spread] {
+  clip-path: none;
+}
+html.reveal-on [data-motion-v2="about"] h1 ~ [data-spread] {
+  clip-path: inset(0 0 100% 0);
+}
+
+/* 제작 필름(제작 섹션 바로 아래의 사진 상자): /home-v2 Showreel과 같이 화면에 들어오는 동안 0.66 → 1배, 모서리 20px → 0 */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    [data-motion-v2="about"] section > [data-spread] {
+      animation: v2-reel linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 100%;
+    }
+  }
+}
+
+/* 카드 스택 호버·탭: 자리·규칙은 그대로(globals.css [data-alt-*]), 곡선만 스프링으로(CSS linear()로 그린 감쇠 스프링).
+   올라오는 카드는 약 9.5% 넘쳤다 돌아오고(감쇠비 0.6, 0.9초 — back.out 느낌), 눌리는 위 카드·제자리로 돌아가는 카드는
+   짧게 약 2% 넘쳤다 앉는다(감쇠비 0.78, 0.6초). 카드와 보이는 면(clip)이 같은 곡선이라 넘치는 동안에도 아래 카드와 틈이 없다.
+   linear()를 모르는 브라우저는 원래 곡선(0.8초 expo-out) 그대로 */
+@media (prefers-reduced-motion: no-preference) {
+  [data-motion-v2="about"] [data-alt-stack-stage] {
+    --v2-lift: linear(0, 0.03, 0.108, 0.216, 0.34, 0.468, 0.593, 0.708, 0.809, 0.894, 0.962, 1.014, 1.052, 1.076, 1.09, 1.095, 1.093, 1.086, 1.077, 1.065, 1.053, 1.041, 1.03, 1.02, 1.012, 1.005, 1, 0.996, 0.993, 0.992, 0.991, 0.992, 0.992, 0.993, 0.994, 0.995, 0.996, 0.998, 0.998, 0.999, 1);
+    --v2-settle: linear(0, 0.018, 0.064, 0.129, 0.206, 0.289, 0.374, 0.458, 0.537, 0.611, 0.678, 0.739, 0.792, 0.837, 0.877, 0.909, 0.936, 0.958, 0.976, 0.99, 1, 1.007, 1.013, 1.016, 1.018, 1.019, 1.018, 1.018, 1.016, 1.015, 1.013, 1.012, 1.01, 1.008, 1.007, 1.005, 1.004, 1.003, 1.002, 1.001, 1);
+  }
+  [data-motion-v2="about"] :is([data-alt-card], [data-alt-card-face]) {
+    transition-duration: 0.6s;
+    transition-timing-function: var(--v2-settle);
+  }
+  [data-motion-v2="about"] [data-alt-card="lifted"],
+  [data-motion-v2="about"] [data-alt-card="lifted"] [data-alt-card-face] {
+    transition-duration: 0.9s;
+    transition-timing-function: var(--v2-lift);
+  }
+}

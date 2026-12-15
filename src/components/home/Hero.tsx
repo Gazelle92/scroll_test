@@ -1,0 +1,29 @@
+"use client";
+
+import dynamic from "next/dynamic";
+import { HeroIntro } from "./HeroIntro";
+
+/** 셰이더 카드(Three.js)는 브라우저에서만, 첫 화면 HTML과 따로 받는다 */
+const HeroTunnel = dynamic(() => import("./HeroTunnel"), { ssr: false });
+
+/**
+ * 히어로 — 화면 높이 100%(svh).
+ * 배경 글로우는 HeroIntro의 WebGL 셰이더가 그리고(로딩 화면과 같은 캔버스),
+ * 스크롤하면 다음 섹션과 함께 위로 올라간다(고정 없음). 좌우로 끌어 카드를 돌릴 수 있다.
+ * [data-hero-zone]: 이 범위가 화면 밖이면 배경 셰이더·카드가 그리기를 멈춘다.
+ * 첫 화면부터 카드 한 장이 보이고, 첫 등장 뒤 배경 빛이 마우스를 따라 움직인다.
+ * 히어로 위에서는 커서 옆에 "Drag ↔" 알약이 따라다닌다(고객 피드백 11/20) — 로딩·펼침이 끝난 뒤부터(HeroIntro).
+ * skipIntroOnNav: 사이트 안에서 페이지를 옮겨 오면 로딩 인트로를 건너뛴다(모션 시안 /1 ~ /4).
+ * 카드 터널 무대는 시안 비율(데스크톱 1560×800, 모바일 360×340) 그대로 가로 100%로 세로 가운데에 놓는다.
+ */
+export function Hero({ skipIntroOnNav = false }: { skipIntroOnNav?: boolean } = {}) {
+  return (
+    <section data-hero data-hero-zone aria-label="MediaALT 작업 이미지" className="relative h-svh touch-pan-y overflow-hidden bg-black select-none">
+      <HeroIntro skipOnNav={skipIntroOnNav}>
+        <div className="relative aspect-hero-m lg:aspect-hero">
+          <HeroTunnel />
+        </div>
+      </HeroIntro>
+    </section>
+  );
+}
