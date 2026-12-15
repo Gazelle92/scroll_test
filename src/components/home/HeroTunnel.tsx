@@ -2,7 +2,7 @@
 
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Component, useEffect, useMemo, useState, type ReactNode } from "react";
-import { clamp, exp, float, max, min, mix, sRGBTransferOETF, texture, uniform, uv, varying, vec2, vec3, vec4 } from "three/tsl";
+import { abs, clamp, exp, float, max, min, mix, PI, sin, sRGBTransferOETF, texture, uniform, uv, varying, vec2, vec3, vec4 } from "three/tsl";
 import { Mesh, MeshBasicNodeMaterial, PlaneGeometry, SRGBColorSpace, Texture, Vector2, Vector4, WebGPURenderer, type Node, type UniformNode } from "three/webgpu";
 import { clockAt, CYCLE, heroFrames, heroStage, LOW_FRAME_MS, quadAt, slotAt, START_CLOCK, TUNNEL_LAYOUTS, type Quad, type TunnelLayout } from "./tunnelStage";
 
@@ -17,17 +17,35 @@ import { clockAt, CYCLE, heroFrames, heroStage, LOW_FRAME_MS, quadAt, slotAt, ST
 
 type Card = ReturnType<typeof makeCard>;
 
-function makeCard(art: UniformNode<"vec2", Vector2>, pxScale: UniformNode<"float", number>, span: UniformNode<"float", number>, first: Texture) {
+function makeCard(art: UniformNode<"vec2", Vector2>, pxScale: UniformNode<"float", number>, span: UniformNode<"float", number>, time: UniformNode<"float", number>, first: Texture) {
   const box = uniform(new Vector4(0, 0, 1, 1)); // 그릴 영역(가장자리 여유 포함) — 아트보드 좌표
   const quad = uniform(new Vector4(0, 1, 1, 1)); // xL, xR, hL, hR
   const shift = uniform(0); // 색 갈라짐(텍스처 u 단위)
   // 겹친 앞 카드가 이 카드에 드리우는 접촉 그림자: 왼쪽·오른쪽 앞 카드의 변 x, 각 세기
   const shade = uniform(new Vector4(-1e4, 1e4, 0, 0));
 
-  // 정점: 단위 사각형을 아트보드 영역에 펴고 화면 좌표로 바로 보낸다(카메라 행렬 불필요)
-  const p = mix(box.xy, box.zw, vec2(uv().x, uv().y.oneMinus()));
+  // 종이 효과(heroStage.paper): bend = 꼭짓점이 뒤처지는 거리(아트보드 px — 가운데를 잡고 끄는 종이처럼
+  // 가운데가 먼저 가고 위아래 꼭짓점이 뒤따라온다, 고객 피드백 12/15),
+  // lift = 세로 물결 높이(px, 카드 가로를 따라 흐르는 물결), phase = 카드마다 물결 시작점
+  const bend = uniform(0);
+  const lift = uniform(0);
+  const phase = uniform(0);
+
+  // 정점: 단위 사각형을 아트보드 영역에 펴고 화면 좌표로 바로 보낸다(카메라 행렬 불필요).
+  // pos(조각 셰이더가 텍스처 좌표·가장자리를 계산하는 자리)는 휘기 전 자리 그대로 두고, 그리는 자리만 휜다 —
+  // 그래서 그림이 종이처럼 함께 휜다
+  const gu = uv().x;
+  const gv = uv().y.oneMinus();
+  const p = mix(box.xy, box.zw, vec2(gu, gv));
   const pos = varying(p);
-  const vertexNode = vec4(p.div(art).mul(vec2(2, -2)).add(vec2(-1, 1)), 0, 1);
+  const su = gu.mul(2).sub(1); // -1(왼쪽) ~ 1(오른쪽)
+  const sv = gv.mul(2).sub(1); // -1(위) ~ 1(아래)
+  // 가운데 줄은 그대로, 위아래로 갈수록(제곱) 움직임 반대쪽으로 뒤처진다 → 꼭짓점이 가장 늦게 따라옴.
+  // 뒤처지는 만큼 꼭짓점이 세로로 살짝 안쪽으로 말린다(종이가 공기 저항에 오므라드는 느낌)
+  const dx = bend.mul(sv.mul(sv));
+  const curl = abs(bend).mul(0.06).mul(sv).mul(su.mul(su)).negate();
+  const dy = lift.mul(sin(gu.mul(PI.mul(2.2)).add(time.mul(2.6)).add(phase))).mul(sin(gu.mul(PI))).add(curl);
+  const vertexNode = vec4(p.add(vec2(dx, dy)).div(art).mul(vec2(2, -2)).add(vec2(-1, 1)), 0, 1);
 
   // 조각: 사다리꼴 안 위치 → 원근 보정 텍스처 좌표
   const cy = art.y.mul(0.5);
@@ -58,9 +76,10 @@ function makeCard(art: UniformNode<"vec2", Vector2>, pxScale: UniformNode<"float
   // 화면용 sRGB 변환을 셰이더에서 바로 한다 — 렌더러가 중간 버퍼에 그린 뒤 화면에 한 번 더 옮기는 과정(전체 화면 한 번)을 없앤다
   material.colorNode = vec4(sRGBTransferOETF(face) as Node<"vec3">, cover);
 
-  const mesh = new Mesh(new PlaneGeometry(1, 1), material);
+  // 휘려면 면이 잘게 나뉘어 있어야 한다(가로 24 × 세로 12칸)
+  const mesh = new Mesh(new PlaneGeometry(1, 1, 24, 12), material);
   mesh.frustumCulled = false;
-  return { mesh, box, quad, shift, shade, taps, image: -1, depth: 0, s: 0 };
+  return { mesh, box, quad, shift, shade, taps, bend, lift, phase, image: -1, depth: 0, s: 0, prevX: NaN, bx: 0, bv: 0 };
 }
 
 /** 카드 묶음과 매 프레임 갱신 — React 바깥의 일반 객체로 두어 프레임마다 값을 바꾼다 */
@@ -72,7 +91,9 @@ function createTunnel(layout: TunnelLayout, textures: Texture[]) {
   const art = uniform(new Vector2(layout.w, layout.h));
   const pxScale = uniform(1);
   const span = uniform((14 * layout.slots[0][2]) / 180); // 그림자 번짐 폭 — 가운데 카드 높이에 비례(모바일은 좁게)
-  const cards: Card[] = Array.from({ length: count }, () => makeCard(art, pxScale, span, textures[0]));
+  const time = uniform(0);
+  const cards: Card[] = Array.from({ length: count }, () => makeCard(art, pxScale, span, time, textures[0]));
+  cards.forEach((card, j) => (card.phase.value = j * 1.7));
   const q: Quad = [0, 0, 0, 0], q2: Quad = [0, 0, 0, 0], c: Quad = [0, 0, 0, 0], fold: Quad = [0, 0, 0, 0];
   const order = cards.slice(); // 그리는 순서(가운데에서 먼 카드가 위)
   const byDepth = (a: Card, b: Card) => a.depth - b.depth;
@@ -114,6 +135,8 @@ function createTunnel(layout: TunnelLayout, textures: Texture[]) {
       }
       const flow = dt > 0 ? Math.abs(pos - before) / dt : 0; // 지금 흐르는 빠르기(자리/초)
       pxScale.value = widthPx / layout.w;
+      time.value += dt;
+      const paper = heroStage.paper;
 
       // 펼치기 전 겹친 자리: 가운데 카드를 collapse배로 줄인 크기(로딩 상자와 같은 자리·크기)
       const k = heroStage.collapse;
@@ -159,6 +182,27 @@ function createTunnel(layout: TunnelLayout, textures: Texture[]) {
         quadAt(layout, s + 0.01, q2);
         const vel = Math.abs(q2[0] - q[0]) * 100 * flow;
         card.shift.value = Math.min(2, vel * 0.012) / Math.max(1, xR - xL);
+        // 종이 효과: 카드 가운데 x가 움직인 빠르기(아트보드 px/초)만큼 반대로 살짝 휘게 한다. 단단한 종이처럼
+        // 뻣뻣한 용수철로 따라가 거의 넘치지 않고 바로 펴진다(고객 피드백 12/15 "너무 흐물흐물 — 살짝씩 밴딩된 느낌").
+        // 멈춰 있어도 카드는 아주 살짝 휘어 있다(바깥쪽으로 — 꼭짓점이 가운데 쪽으로 약간 물러남). 펼침·자동 흐름·끌기 모두 같은 규칙
+        const cxNow = (xL + xR) / 2;
+        const moved = Number.isNaN(card.prevX) ? 0 : cxNow - card.prevX;
+        const vx = dt > 0 && Math.abs(moved) < layout.w * 0.3 ? moved / dt : 0; // 끝에서 반대편으로 넘어가는 순간은 무시
+        card.prevX = cxNow;
+        if (paper && dt > 0) {
+          const limit = hm * 0.06;
+          const rest = -Math.sign(s) * hm * 0.012 * e; // 멈춰 있을 때의 살짝 휜 자세(펼친 만큼)
+          const target = rest + Math.max(-limit, Math.min(limit, -vx * 0.02));
+          for (let t = 0; t < dt; t += 1 / 120) {
+            const h2 = Math.min(1 / 120, dt - t);
+            card.bv += (420 * (target - card.bx) - 36 * card.bv) * h2;
+            card.bx += card.bv * h2;
+          }
+        } else {
+          card.bx = card.bv = 0;
+        }
+        card.bend.value = card.bx;
+        card.lift.value = paper === 2 ? hm * 0.006 + Math.abs(card.bx) * 0.175 : 0; // Wave 물결 높이(12/15 절반으로 줄임)
         card.s = s;
         card.depth = a + (s > 0 ? 1e-4 : 0); // 같은 깊이면 오른쪽 카드가 위(겹쳐 있을 때 맨 위 = 로딩 마지막 이미지, stackTopImage)
       });

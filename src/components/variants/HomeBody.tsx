@@ -4,8 +4,8 @@ import { HomeAbout, HomePartners, HomeServices, HomeShowreel } from "@/component
 
 /**
  * 모션 시안 공통 화면 — Home과 똑같은 배치(HomeSections 그대로). 사이트 안에서 옮겨 오면 로딩 인트로는 건너뛴다.
- * intro: 인트로 스타일 기본값(1 기존 · 2 3D · 3 커튼(+로고) · 4 카운터, introStyles.ts) — 주소 ?intro=로 바꿔 볼 수 있다.
- * 시안 /2 ~ /8은 2(3D), /1(지금 Home 그대로)은 1
+ * intro: 인트로 스타일 기본값(1 기존 · 2 Paper · 3 Wave · 4 Count · 5 Deal, introStyles.ts) — 주소 ?intro=로 바꿔 볼 수 있다.
+ * 시안 /2 ~ /8은 2(Paper), /1(지금 Home 그대로)은 1
  */
 export function HomeBody({ intro = 2 }: { intro?: IntroStyle }) {
   return (

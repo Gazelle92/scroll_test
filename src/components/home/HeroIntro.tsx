@@ -7,7 +7,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { cutAt, cutEdge, LOADING_CUTS } from "@/lib/imageCut";
 import { warmCache } from "@/lib/warmCache";
 import { arrivedByNavigation } from "@/lib/appState";
-import { introLoading, introSkipEntrance, readIntroStyle, type IntroStyle } from "./introStyles";
+import { applyIntroStyle, introLoading, readIntroStyle, type IntroStyle } from "./introStyles";
 import { FRAME_MS, heroFrames, heroStage, LOW_FRAME_MS, stackTopImage, TUNNEL_LAYOUTS } from "./tunnelStage";
 import { FOLLOW_REST, FRAG, GLOW_INTRO_END, GLOW_KEYS as KEYS, GLOW_RISE, GLOW_START, GLOW_STILL, VERT, glowAt, type GlowParams } from "./glowShader";
 
@@ -140,11 +140,10 @@ function createGlow(canvas: HTMLCanvasElement) {
  * 마지막 이미지가 먼저 오른쪽 끝으로 가며 나머지가 뒤따라 짝 펼쳐진다(덩어리째 움직이지 않음, 투명도 변화 없음).
  * 다 펼쳐지면 자동 이동 속도를 0에서 부드럽게 올린다. 셰이더(HeroTunnel)가 heroStage 값을 매 프레임 읽는다.
  */
-function unfoldCards(stage: HTMLElement, tl: gsap.core.Timeline, at: number, outer: number, burst = false) {
-  // burst(인트로 2 — "팡" 터지듯): 카드가 거의 한꺼번에(간격 1/4) 2.6배 빠르게, 끝에서 살짝 넘쳤다 돌아오는 곡선으로 펼쳐진다
-  const dur = burst ? SPREAD_DURATION / 2.6 : SPREAD_DURATION;
-  const gap = burst ? SPREAD_GAP / 4 : SPREAD_GAP;
-  const ease = burst ? "back.out(2.2)" : spreadEase;
+function unfoldCards(stage: HTMLElement, tl: gsap.core.Timeline, at: number, outer: number) {
+  const dur = SPREAD_DURATION;
+  const gap = SPREAD_GAP;
+  const ease = spreadEase;
   tl.set(stage, { opacity: 1 }, at);
   const steps = { ...heroStage.unfold }; // GSAP이 배열 칸을 직접 바꾸도록 객체로 감싼다
   for (let step = 0; step <= outer; step++) {
@@ -183,7 +182,7 @@ const posterStyle = {
 
 /**
  * skipOnNav: 사이트 안에서 페이지를 옮겨 왔으면(첫 화면이 아니면) 로딩 인트로 없이 바로 펼쳐진 상태로 시작(모션 시안 /1 ~ /8)
- * introStyle: 인트로 스타일 기본값(1 기존 · 2 3D · 3 커튼(+로고) · 4 카운터 — introStyles.ts). 주소 ?intro=로 바꿀 수 있다.
+ * introStyle: 인트로 스타일 기본값(1 기존 · 2 Paper · 3 Wave · 4 Count · 5 Deal — introStyles.ts). 주소 ?intro=로 바꿀 수 있다.
  *   실제 Home(/)은 1(이 속성을 넘기지 않는다)
  */
 export function HeroIntro({ children, skipOnNav = false, introStyle }: { children: ReactNode; skipOnNav?: boolean; introStyle?: IntroStyle }) {
@@ -420,9 +419,9 @@ export function HeroIntro({ children, skipOnNav = false, introStyle }: { childre
     if (!intro && !reduced) startSliding(1.2); // 다른 페이지에서 돌아오면 펼침 없이 바로 흐른다
     // 모션 시안: 인트로 스타일(주소 ?intro=가 있으면 그 값). 실제 Home은 introStyle 없음 → 1(기존)
     const style = introStyle ? readIntroStyle(introStyle) : 1;
-    const root = cards.parentElement as HTMLElement; // [data-hero-intro]
+    // 종이 효과(카드 셰이더가 읽는다) — 이 히어로가 사라지면 끈다
+    const paperOff = applyIntroStyle(style);
     let lookCleanup = () => {};
-    if (!intro && !reduced) introSkipEntrance(style, cards, root);
 
     let loadRaf = 0;
     let stopLoader = () => cancelAnimationFrame(loadRaf);
@@ -433,7 +432,7 @@ export function HeroIntro({ children, skipOnNav = false, introStyle }: { childre
       const box = loader.querySelector<HTMLElement>("[data-loader-box]")!;
       const paper = loader.querySelector("canvas")!;
       const ctx = paper.getContext("2d")!;
-      const look = introLoading(style, { root, cards, loader, box, paper, canvas }, LOAD_FROM, LOAD_TO);
+      const look = introLoading(style, { loader, box, paper, root: loader.parentElement! }, LOAD_FROM, LOAD_TO);
       lookCleanup = look.cleanup;
       const frames = heroFrames();
       const orange = getComputedStyle(document.documentElement).getPropertyValue("--color-brand").trim();
@@ -477,10 +476,13 @@ export function HeroIntro({ children, skipOnNav = false, introStyle }: { childre
           const iw = img.width * k, ih = img.height * k;
           ctx.drawImage(img, (w - iw) / 2, (h - ih) / 2, iw, ih);
         }
-        ctx.globalCompositeOperation = "lighten";
-        ctx.fillStyle = orange;
-        const x = Math.round(w * p);
-        ctx.fillRect(x, 0, w - x, h);
+        if (look.orange) {
+          ctx.globalCompositeOperation = "lighten";
+          ctx.fillStyle = orange;
+          const x = Math.round(w * p);
+          ctx.fillRect(x, 0, w - x, h);
+        }
+        look.draw(img, p);
         box.style.background = "none"; // 첫 화면(자바스크립트 전)에만 쓰는 주황 바탕
       };
 
@@ -530,7 +532,7 @@ export function HeroIntro({ children, skipOnNav = false, introStyle }: { childre
           look.cleanup();
         } else {
           const t = tl;
-          look.spread(t, (at, burst) => unfoldCards(cards, t, at, outer, burst));
+          look.spread(t, (at) => unfoldCards(cards, t, at, outer));
         }
         tl.fromTo(header, { opacity: 0 }, { opacity: 1, duration: 0.8, ease: "none" }, reduced ? 0.3 : look.headerAt);
       };
@@ -588,6 +590,7 @@ export function HeroIntro({ children, skipOnNav = false, introStyle }: { childre
       tl?.kill();
       stopLoader();
       lookCleanup();
+      paperOff();
       gsap.killTweensOf(heroStage);
       if (raf) cancelAnimationFrame(raf);
       io.disconnect();

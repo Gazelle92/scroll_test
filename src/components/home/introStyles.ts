@@ -1,197 +1,235 @@
 import { gsap } from "gsap";
+import { heroStage } from "./tunnelStage";
 
 /**
- * 히어로 인트로(로딩 → 카드 펼침) 스타일 — 모션 시안 페이지(/1 ~ /8)에서 고른다(주소 ?intro=1~4, 고객 피드백 12/15).
- * 1 기존 · 2 3D(입체, 자체 설계) · 3 Spyker 커튼(+흰 로고) · 4 premotio 카운터. (Bulletproof 양옆 글자안은 12/15 제외)
- * 실제 Home(/)은 언제나 1. HeroIntro가 로딩을 시작할 때 한 번 읽는다(첫 HTML은 모두 같은 주황 상자).
+ * 히어로 인트로 스타일 — 모션 시안 페이지(/1 ~ /8)에서 고른다(주소 ?intro=1~5, 고객 피드백 12/15).
+ * 모두 기존 틀 그대로다: 로딩(점점 빨라지는 컷) → 카드가 쫙 펼쳐짐 → 펼친 뒤 계속 흐름.
+ *   1 기존
+ *   2 Paper: 살짝 휜 단단한 종이 — 움직이면 가운데가 먼저 가고 꼭짓점이 살짝 뒤따라옴(premotio.com 참고)
+ *   3 Wave: Paper + 늘 잔잔히 물결치는 천
+ *   4 Count: 주황 막 없이 이미지 상자 + 화면 왼쪽 아래 굴러가는 큰 숫자(000→100)와 얇은 진행선
+ *   5 Deal: 컷마다 앞 장이 뒤로 비스듬히 쌓여 덱이 되고, 펼칠 때 덱이 양옆으로 흩어지며 카드가 나온다(숫자 표시 없음)
+ * 효과를 덧칠하지 않고 타이포·마스크·타이밍으로만 포인트를 준다(흑백 + 주황 포인트 톤 유지).
+ * 실제 Home(/)은 언제나 1. 2·3의 종이 효과는 카드 셰이더(HeroTunnel)가 heroStage.paper를 보고 건다.
  */
-export type IntroStyle = 1 | 2 | 3 | 4;
+export type IntroStyle = 1 | 2 | 3 | 4 | 5;
 
 export const INTRO_STYLES: { id: IntroStyle; name: string; ref?: { name: string; url: string } }[] = [
   { id: 1, name: "기존" },
-  { id: 2, name: "3D" },
-  { id: 3, name: "Curtain", ref: { name: "spykercars.com", url: "https://spykercars.com/" } },
-  { id: 4, name: "Counter", ref: { name: "premotio.com", url: "https://premotio.com/" } },
+  { id: 2, name: "Paper", ref: { name: "premotio.com", url: "https://premotio.com/" } },
+  { id: 3, name: "Wave", ref: { name: "premotio.com", url: "https://premotio.com/" } },
+  { id: 4, name: "Count" },
+  { id: 5, name: "Deal" },
 ];
 
-/** 주소의 ?intro= 값(1~4)이 있으면 그것, 없으면 fallback */
+/** 주소의 ?intro= 값(1~5)이 있으면 그것, 없으면 fallback */
 export function readIntroStyle(fallback: IntroStyle): IntroStyle {
   if (typeof window === "undefined") return fallback;
   const n = Number(new URLSearchParams(window.location.search).get("intro"));
-  return n >= 1 && n <= 4 ? (n as IntroStyle) : fallback;
+  return n >= 1 && n <= 5 ? (n as IntroStyle) : fallback;
 }
 
-/** 3D: 카드 무대가 뒤로 젖혀진 자세 → 정면. 크기는 바꾸지 않는다(확대 없이 — 고객 피드백 12/15) */
-const STAGE_3D = { transformPerspective: 1400, rotateX: 38, rotateY: -18, transformOrigin: "50% 60%" };
-const STAGE_FLAT = { rotateX: 0, rotateY: 0 };
-
-type Parts = { root: HTMLElement; cards: HTMLElement; loader: HTMLElement; box: HTMLElement; paper: HTMLCanvasElement; canvas: HTMLElement };
-
-/**
- * 로딩 단계 동작. HeroIntro가 로딩을 시작할 때 만든다.
- * - grow: 로딩 상자 커지기 키프레임·곡선(합성 스레드 애니메이션)
- * - onCut: 사진이 바뀌는 박자 / onProgress: 매 프레임 진행률(0~1)
- * - spread: 펼치는 순간 타임라인에 장면을 더한다(unfold(at, burst) = 카드 펼치기 시작 시각, burst면 터지듯 빠르게). 로딩 상자 숨기기도 여기서
- * - headerAt: GNB가 나타나기 시작하는 시각
- */
-export function introLoading(style: IntroStyle, parts: Parts, LOAD_FROM: number, LOAD_TO: number) {
-  const { root, cards, loader, box, paper, canvas } = parts;
-  // 움직이는 건 카드 무대 안쪽(cards는 CSS translate로 세로 가운데 정렬 — 여기에 transform을 걸었다 지우면 정렬이 풀려
-  // 카드가 화면 아래로 내려가 멈췄다). cards에는 투명도만(펼치기 unfold) 건다
-  const stage = cards.firstElementChild as HTMLElement;
-  const made: HTMLElement[] = [];
-  const add = (el: HTMLElement) => (root.append(el), made.push(el), el);
-  const cleanup = () => made.forEach((el) => el.remove());
-
-  let grow: { keyframes: Keyframe[]; easing: string } = {
-    keyframes: [{ transform: `scale(${LOAD_FROM})` }, { transform: `scale(${LOAD_TO})` }],
-    easing: "linear",
+/** 종이 효과 켜기(heroStage.paper) — 돌려주는 함수로 끈다(다른 페이지·실제 Home에 남지 않게) */
+export function applyIntroStyle(style: IntroStyle) {
+  heroStage.paper = style === 2 ? 1 : style === 3 ? 2 : 0;
+  return () => {
+    heroStage.paper = 0;
   };
-  let onCut: (k: number) => void = () => {};
-  let onProgress: (p: number) => void = () => {};
-  let headerAt = 0.3;
-  let spread = (tl: gsap.core.Timeline, unfold: (at: number, burst?: boolean) => void) => {
-    tl.set(loader, { autoAlpha: 0 }, 0.05);
-    unfold(0);
-  };
+}
 
-  if (style === 2) {
-    // 3D — 누운 상자가 커지며 정면으로 선다, 박자마다 튐, 펼칠 때 무대가 넘어오며 번쩍
-    (box.parentElement as HTMLElement).style.perspective = "1200px";
-    box.style.boxShadow = "0 60px 140px rgb(0 0 0 / 0.65)";
-    box.style.transform = `scale(${LOAD_FROM}) rotateX(24deg) rotateY(-32deg)`;
-    grow = {
-      keyframes: [{ transform: `scale(${LOAD_FROM}) rotateX(24deg) rotateY(-32deg)` }, { transform: `scale(${LOAD_TO}) rotateX(0deg) rotateY(0deg)` }],
-      easing: "cubic-bezier(0.3, 0, 0.2, 1)",
-    };
-    onCut = (k) =>
-      void paper.animate([{ transform: `scale(1.18) rotate(${k % 2 ? 4 : -4}deg)` }, { transform: "scale(1) rotate(0deg)" }], {
-        duration: 240,
-        easing: "cubic-bezier(0.2, 0.9, 0.3, 1)",
-      });
-    spread = (tl, unfold) => {
-      // "팡" — 젖혀진 무대가 0.35초 만에 정면으로 탁 펴지고(살짝 넘쳤다 탄성 있게 돌아옴, 크기는 그대로) 카드는 한꺼번에
-      // 빠르게 펼쳐진다. 터지는 순간 화면이 하얗게 번쩍이고 히어로가 짧게 흔들린다
-      tl.set(loader, { autoAlpha: 0 }, 0.05);
-      unfold(0, true);
-      tl.fromTo(stage, { ...STAGE_3D }, { ...STAGE_FLAT, duration: 0.9, ease: "elastic.out(1, 0.5)", clearProps: "transform" }, 0);
-      tl.fromTo(canvas, { filter: "brightness(3.2) saturate(1.6)" }, { filter: "brightness(1) saturate(1)", duration: 0.7, ease: "expo.out", clearProps: "filter" }, 0);
-      tl.fromTo(root, { x: 0, y: 0 }, { keyframes: { x: [0, -14, 11, -7, 4, 0], y: [0, 9, -7, 4, -2, 0] }, duration: 0.45, ease: "none", clearProps: "transform" }, 0.02);
-    };
-  }
+/** loader: 로딩 상자를 감싼 층, box: 로딩 상자, paper: 상자 안 캔버스, root: 히어로 인트로 전체(absolute inset-0) */
+type Parts = { loader: HTMLElement; box: HTMLElement; paper: HTMLCanvasElement; root: HTMLElement };
 
-  if (style === 3) {
-    // Spyker 커튼 — 로딩이 끝나면 검정 패널이 아래에서 올라와 화면을 덮고, 그 뒤에서 카드가 펼쳐진 채 패널이 위로 빠져나간다.
-    // 패널 위에는 사이트 흰색 로고가 화면 가운데에 고정돼 있다(패널이 움직여도 로고는 제자리 — 패널이 지나가는 만큼만 보인다)
-    const panel = add(document.createElement("div"));
-    panel.style.cssText = "position:absolute;inset:0;background:#000;z-index:30;pointer-events:none;overflow:hidden";
-    const hold = document.createElement("div"); // 패널과 반대로 움직여 화면에 고정
-    hold.style.cssText = "position:absolute;inset:0;display:flex;align-items:center;justify-content:center";
-    const logo = document.createElement("span");
-    logo.className = "logo";
-    logo.setAttribute("aria-hidden", "true");
-    logo.style.cssText = "width:clamp(140px,16vw,300px);color:#fff";
-    hold.append(logo);
-    panel.append(hold);
-    const sync = () => gsap.set(hold, { yPercent: -Number(gsap.getProperty(panel, "yPercent")) });
-    gsap.set(panel, { yPercent: 100 }); // GSAP으로만 움직인다(CSS transform을 같이 쓰면 위치가 겹쳐 더해진다)
-    sync();
-    gsap.set(logo, { scale: 0.8, opacity: 0 });
-    headerAt = 1.5;
-    spread = (tl, unfold) => {
-      tl.fromTo(panel, { yPercent: 100 }, { yPercent: 0, duration: 0.75, ease: "expo.inOut", onUpdate: sync }, 0);
-      tl.to(logo, { scale: 1, opacity: 1, duration: 0.8, ease: "expo.out" }, 0.35);
-      tl.set(loader, { autoAlpha: 0 }, 0.75);
-      unfold(0.9); // 패널이 화면을 다 덮은 뒤 카드를 켠다
-      tl.fromTo(stage, { scale: 1.25 }, { scale: 1, duration: 1.6, ease: "expo.out", clearProps: "transform" }, 1.15);
-      tl.to(panel, { yPercent: -100, duration: 1, ease: "expo.inOut", onUpdate: sync }, 1.15);
-      tl.call(cleanup, [], 2.3);
-    };
-  }
+export type IntroLook = {
+  grow: { keyframes: Keyframe[]; easing: string };
+  /** 상자 위 주황 lighten 막(기존 로딩) */
+  orange: boolean;
+  onCut: (k: number) => void;
+  onProgress: (p: number) => void;
+  /** 상자에 이미지를 그린 뒤 불린다 — 지금 이미지 */
+  draw: (img: CanvasImageSource | undefined, p: number) => void;
+  spread: (tl: gsap.core.Timeline, unfold: (at: number) => void) => void;
+  cleanup: () => void;
+  headerAt: number;
+};
 
-  /** 로딩 상자의 지금 자리(무대 기준 px, 커지는 중인 크기 포함) */
-  const boxRect = () => {
-    const r = root.getBoundingClientRect();
-    const b = box.getBoundingClientRect();
-    return { l: b.left - r.left, t: b.top - r.top, r: b.right - r.left, b: b.bottom - r.top, w: b.width, h: b.height };
-  };
-
-  if (style === 4) {
-    // premotio 카운터 — 로딩 상자 바로 아래 가운데에 숫자+%가 붙어 따라다니며, 자리마다 위로 굴러 오른다(0~100).
-    // 로딩 상자는 가운데 가는 틈에서 위아래로 열린다. 다 차면 숫자가 위로 빠지고 카드가 상자 자리에서 그대로 이어 펼쳐진다
-    const counter = add(document.createElement("div"));
-    counter.setAttribute("aria-hidden", "true");
-    counter.className = "font-display";
-    counter.style.cssText =
-      "position:absolute;left:0;top:0;z-index:30;display:flex;color:#fff;font-size:clamp(22px,2.4vw,40px);line-height:1;font-variant-numeric:tabular-nums;pointer-events:none;will-change:transform";
-    const slots = [0, 1, 2].map(() => {
-      const slot = document.createElement("span");
-      slot.style.cssText = "display:inline-block;height:1em;overflow:hidden";
-      const col = document.createElement("span");
-      col.style.cssText = "display:flex;flex-direction:column;transition:transform 0.55s cubic-bezier(0.2,0.9,0.2,1)";
-      for (let d = 0; d <= 9; d++) {
-        const n = document.createElement("span");
-        n.textContent = String(d);
-        n.style.height = "1em";
-        col.append(n);
-      }
-      slot.append(col);
-      counter.append(slot);
-      return { slot, col };
-    });
-    slots[0].slot.style.display = "none";
-    const sign = document.createElement("span");
-    sign.textContent = "%";
-    sign.style.marginLeft = "0.08em";
-    counter.append(sign);
-    box.style.clipPath = "inset(50% 0 50% 0)";
-    let last = -1;
-    onProgress = (p) => {
-      box.style.clipPath = `inset(${(1 - p) * 46}% 0 ${(1 - p) * 46}% 0)`;
-      const r = boxRect();
-      gsap.set(counter, { x: r.l + r.w / 2 - counter.offsetWidth / 2, y: r.b + Math.max(12, r.h * 0.08) });
-      const v = Math.min(100, Math.floor(p * 100));
-      if (v === last) return;
-      last = v;
-      const digits = [Math.floor(v / 100), Math.floor(v / 10) % 10, v % 10];
-      slots.forEach(({ col }, i) => (col.style.transform = `translateY(${-digits[i]}em)`));
-      slots[0].slot.style.display = v >= 100 ? "" : "none";
-    };
-    headerAt = 0.5;
-    spread = (tl, unfold) => {
-      onProgress(1);
-      // 로딩 상자 → 같은 자리·크기의 카드로 바로 이어받는다(다른 인트로와 같은 박자). 숫자는 위로 굴러 빠진다
-      tl.set(loader, { autoAlpha: 0 }, 0.05);
-      tl.to(counter, { yPercent: -150, autoAlpha: 0, duration: 0.5, ease: "expo.in" }, 0);
+/** 로딩 단계 동작 — 1~3은 기존 그대로, 4·5는 각자 */
+export function introLoading(style: IntroStyle, parts: Parts, LOAD_FROM: number, LOAD_TO: number): IntroLook {
+  const base: IntroLook = {
+    grow: { keyframes: [{ transform: `scale(${LOAD_FROM})` }, { transform: `scale(${LOAD_TO})` }], easing: "linear" },
+    orange: true,
+    onCut: () => {},
+    onProgress: () => {},
+    draw: () => {},
+    spread: (tl, unfold) => {
+      tl.set(parts.loader, { autoAlpha: 0 }, 0.05);
       unfold(0);
-      tl.call(cleanup, [], 0.6);
-    };
-  }
-
-  return { grow, onCut, onProgress, spread, cleanup, headerAt };
+    },
+    cleanup: () => {},
+    headerAt: 0.3,
+  };
+  if (style === 4) return countLook(base, parts);
+  if (style === 5) return dealLook(base, parts);
+  return base;
 }
 
-/** 사이트 안 이동으로 로딩을 건너뛸 때 카드 무대 등장(스타일 1은 없음) */
-export function introSkipEntrance(style: IntroStyle, cards: HTMLElement, root: HTMLElement) {
-  const stage = cards.firstElementChild as HTMLElement; // cards 자체는 CSS translate 정렬 — 건드리지 않는다
-  if (style === 2) gsap.fromTo(stage, { ...STAGE_3D }, { ...STAGE_FLAT, duration: 1.4, ease: "back.out(1.3)", clearProps: "transform" });
-  if (style === 3) {
-    // 로딩 때와 같은 검정 패널 + 화면 가운데 고정 흰 로고가 잠깐 보였다가 패널과 함께 위로 걷힌다
-    const panel = document.createElement("div");
-    panel.style.cssText = "position:absolute;inset:0;background:#000;z-index:30;pointer-events:none;overflow:hidden";
-    panel.innerHTML =
-      '<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center"><span class="logo" aria-hidden="true" style="width:clamp(140px,16vw,300px);color:#fff"></span></div>';
-    const hold = panel.firstElementChild as HTMLElement;
-    root.append(panel);
-    gsap.to(panel, {
-      yPercent: -100,
-      duration: 1,
-      ease: "expo.inOut",
-      delay: 0.35,
-      onUpdate: () => gsap.set(hold, { yPercent: -Number(gsap.getProperty(panel, "yPercent")) }),
-      onComplete: () => panel.remove(),
-    });
-    gsap.fromTo(stage, { scale: 1.25 }, { scale: 1, duration: 1.6, ease: "expo.out", clearProps: "transform" });
+/* ---------- 공통 ---------- */
+
+/** 히어로 위에 덮는 층(클릭 막지 않음) */
+function layer(root: HTMLElement, before?: Element) {
+  const el = document.createElement("div");
+  el.setAttribute("aria-hidden", "true");
+  Object.assign(el.style, { position: "absolute", inset: "0", pointerEvents: "none", overflow: "hidden" });
+  root.insertBefore(el, before ?? null);
+  return el;
+}
+
+/** 사이트 제목 글꼴(font-display)의 실제 font-family */
+function displayFont() {
+  const probe = document.createElement("span");
+  probe.className = "font-display";
+  document.body.appendChild(probe);
+  const fam = getComputedStyle(probe).fontFamily || "sans-serif";
+  probe.remove();
+  return fam;
+}
+
+/* ---------- 4 Count: 굴러가는 숫자 ---------- */
+
+function countLook(base: IntroLook, { root, loader }: Parts): IntroLook {
+  const fam = displayFont().replace(/"/g, "'"); // style 속성 안에 넣으므로 큰따옴표를 작은따옴표로
+  const wrap = layer(root);
+  const pad = "clamp(20px, 3vw, 48px)";
+  Object.assign(wrap.style, { display: "flex", flexDirection: "column", justifyContent: "flex-end", padding: `0 ${pad} ${pad}`, color: "#fff" });
+  wrap.innerHTML = `
+    <div style="display:flex;flex-direction:row-reverse;align-items:flex-end;justify-content:space-between;gap:24px">
+      <div data-label style="display:flex;flex-direction:column;align-items:flex-end;text-align:right;gap:4px;font-size:12px;letter-spacing:0.08em;line-height:1.2;padding-bottom:0.6em">
+        <span style="display:block;overflow:hidden"><span data-m style="display:block">MEDIA ALT</span></span>
+        <span style="display:block;overflow:hidden;color:rgba(255,255,255,0.55)"><span data-m style="display:block">LOADING</span></span>
+      </div>
+      <div data-num style="display:flex;font-family:${fam};font-weight:500;font-size:clamp(72px,15vw,240px);line-height:1;letter-spacing:-0.04em;font-variant-numeric:tabular-nums"></div>
+    </div>
+    <div style="position:relative;height:1px;margin-top:clamp(12px,1.4vw,20px);background:rgba(255,255,255,0.2)">
+      <div data-fill style="position:absolute;left:0;top:-0.5px;height:2px;width:100%;background:#fff;transform:scaleX(0);transform-origin:left"></div>
+    </div>`;
+  const num = wrap.querySelector<HTMLElement>("[data-num]")!;
+  const fill = wrap.querySelector<HTMLElement>("[data-fill]")!;
+  // 세 자리 숫자 — 자리마다 0~9 세로 띠를 굴린다(바뀔 때 미끄러져 올라감)
+  const strips: HTMLElement[] = [];
+  const movers: HTMLElement[] = [];
+  for (let d = 0; d < 3; d++) {
+    const col = document.createElement("span");
+    Object.assign(col.style, { display: "block", height: "1em", overflow: "hidden" });
+    const mover = document.createElement("span");
+    mover.style.display = "block";
+    const strip = document.createElement("span");
+    Object.assign(strip.style, { display: "flex", flexDirection: "column", transition: "transform 0.45s cubic-bezier(0.16,1,0.3,1)" });
+    strip.innerHTML = Array.from({ length: 10 }, (_, n) => `<span style="display:block;height:1em">${n}</span>`).join("");
+    mover.appendChild(strip);
+    col.appendChild(mover);
+    num.appendChild(col);
+    strips.push(strip);
+    movers.push(mover);
   }
-  if (style === 4) gsap.fromTo(stage, { y: "12vh", skewY: 6, scale: 0.92 }, { y: 0, skewY: 0, scale: 1, duration: 1.3, ease: "expo.out", clearProps: "transform" });
+  // 등장: 숫자·글자가 아래에서 올라온다
+  const intro = gsap.fromTo([...movers, ...wrap.querySelectorAll("[data-m]")], { yPercent: 110 }, { yPercent: 0, duration: 1, ease: "expo.out", stagger: 0.05, delay: 0.1 });
+  let shownN = -1;
+  const show = (p: number) => {
+    const n = Math.min(100, Math.round(p * 100));
+    fill.style.transform = `scaleX(${p})`;
+    if (n === shownN) return;
+    shownN = n;
+    const s = String(n).padStart(3, "0");
+    strips.forEach((st, i) => (st.style.transform = `translateY(${-Number(s[i])}em)`));
+  };
+
+  return {
+    ...base,
+    orange: false,
+    onProgress: show,
+    spread: (tl, unfold) => {
+      intro.kill();
+      tl.set(loader, { autoAlpha: 0 }, 0.05);
+      // 100을 찍어 한 박자 보여 준 뒤, 등장의 반대로 숫자·글자가 다시 아래로 내려가며 가려진다(뒷자리부터)
+      show(1);
+      tl.to(movers, { yPercent: 110, duration: 0.7, ease: "expo.inOut", stagger: { each: 0.05, from: "end" } }, 0.35);
+      tl.to(wrap.querySelectorAll("[data-m]"), { yPercent: 110, duration: 0.6, ease: "expo.inOut", stagger: { each: 0.04, from: "end" } }, 0.35);
+      tl.to(fill, { transformOrigin: "right", scaleX: 0, duration: 0.8, ease: "expo.inOut" }, 0.35);
+      tl.to(fill.parentElement, { opacity: 0, duration: 0.4 }, 0.8);
+      tl.call(() => (wrap.style.display = "none"), [], 1.3);
+      unfold(0);
+    },
+    cleanup: () => {
+      intro.kill();
+      wrap.remove();
+    },
+    headerAt: 0.5,
+  };
+}
+
+/* ---------- 5 Deal: 쌓이는 덱 ---------- */
+
+function dealLook(base: IntroLook, { root, loader, box, paper }: Parts): IntroLook {
+  const deck = layer(root, loader); // 상자 뒤에 깔린다
+  box.style.boxShadow = "0 18px 50px rgba(0,0,0,0.55)";
+  type Ghost = { el: HTMLElement; tw: gsap.core.Tween; dir: number };
+  const ghosts: Ghost[] = [];
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
+
+  // 덱 카드는 늘 지금 상자 크기·자리를 따라간다(상자가 서서히 커지므로)
+  const place = () => {
+    const r = box.getBoundingClientRect(), o = root.getBoundingClientRect();
+    for (const g of ghosts) Object.assign(g.el.style, { left: `${r.left - o.left}px`, top: `${r.top - o.top}px`, width: `${r.width}px`, height: `${r.height}px` });
+    return r;
+  };
+
+  return {
+    ...base,
+    orange: false,
+    onCut: (k) => {
+      if (k === 0 || !paper.width) return;
+      // 바로 앞 장면을 떠서 덱 맨 위에 놓고, 비스듬히 밀려 쌓이게 한다(새 컷은 상자에서 그 위로)
+      const el = document.createElement("div");
+      Object.assign(el.style, { position: "absolute", boxShadow: "0 14px 40px rgba(0,0,0,0.5)", overflow: "hidden", background: "#111" });
+      const snap = document.createElement("canvas");
+      Object.assign(snap, { width: paper.width, height: paper.height });
+      snap.getContext("2d")!.drawImage(paper, 0, 0);
+      Object.assign(snap.style, { display: "block", width: "100%", height: "100%" });
+      el.appendChild(snap);
+      deck.appendChild(el);
+      const r = place();
+      const dir = rnd() < 0.5 ? -1 : 1;
+      const tw = gsap.fromTo(
+        el,
+        { x: 0, y: 0, rotation: 0 },
+        { x: dir * (0.04 + rnd() * 0.08) * r.width, y: (rnd() - 0.3) * 0.08 * r.height, rotation: dir * (2 + rnd() * 6), duration: 0.5, ease: "expo.out" },
+      );
+      ghosts.push({ el, tw, dir });
+      while (ghosts.length > 5) {
+        const old = ghosts.shift()!;
+        old.tw.kill();
+        old.el.remove();
+      }
+      place();
+    },
+    onProgress: () => {
+      place();
+    },
+    spread: (tl, unfold) => {
+      const w = window.innerWidth;
+      tl.set(loader, { autoAlpha: 0 }, 0.05);
+      ghosts.forEach((g, i) => {
+        g.tw.kill();
+        tl.to(g.el, { x: `+=${g.dir * w * (0.35 + i * 0.06)}`, rotation: `+=${g.dir * 10}`, opacity: 0, duration: 0.9, ease: "power3.out" }, 0.02 * (ghosts.length - i));
+      });
+      tl.call(() => (deck.style.display = "none"), [], 1.1);
+      unfold(0);
+    },
+    cleanup: () => {
+      ghosts.forEach((g) => g.tw.kill());
+      deck.remove();
+      box.style.boxShadow = "";
+    },
+  };
 }
