@@ -153,8 +153,8 @@ export function homeParts(root: HTMLElement) {
  * 줄 덩어리(About 헤드라인 줄처럼 글자를 나누면 그라데이션이 깨지는 것) 마스크 등장 — 아래 변에서부터 열리며 올라온다.
  * 돌려주는 값: 처음 숨김 상태를 거는 함수와 재생 tween 만들기
  */
-export const lineHidden = { yPercent: 60, clipPath: "inset(0% 0% 100% 0%)" };
-export const lineShown = { yPercent: 0, clipPath: "inset(-20% -5% -20% -5%)" };
+export const lineHidden = { yPercent: 100, skewY: 7, transformOrigin: "0% 100%", clipPath: "inset(0% 0% 100% 0%)" };
+export const lineShown = { yPercent: 0, skewY: 0, clipPath: "inset(-20% -5% -20% -5%)" };
 
 /**
  * 단어 마스크 나누기 — 단어마다 잘라내는 칸(overflow clip) + 안쪽 움직이는 층. 줄 번호(line)도 함께 준다.

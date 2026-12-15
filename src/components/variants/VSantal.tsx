@@ -1,8 +1,9 @@
 "use client";
 
-import { byLine, gsap, homeParts, lineHidden, maskWords, rollLink } from "./kit";
+import { byLine, gsap, homeParts, lineHidden, lineShown, maskWords, rollLink } from "./kit";
 import { HomeBody } from "./HomeBody";
 import { VariantShell, type VariantSetup } from "./VariantShell";
+import { blinds } from "./reelFx";
 
 /**
  * /5 — santalarch.com 모션. 화면 배치는 Home과 같다(HomeSections 그대로), 모션만 다르다.
@@ -15,9 +16,9 @@ import { VariantShell, type VariantSetup } from "./VariantShell";
  */
 const DUR = 1.2;
 const EASE = "power4.out";
-const LINE_GAP = 0.07;
+const LINE_GAP = 0.09;
 
-const setup: VariantSetup = ({ root, undo }) => {
+const setup: VariantSetup = ({ root, undo, fx }) => {
   const p = homeParts(root);
   const play = (trigger: Element | null, tween: gsap.core.Tween | gsap.core.Timeline, start = "top 88%") =>
     trigger && gsap.timeline({ scrollTrigger: { trigger, start, toggleActions: "play none none reset" } }).add(tween);
@@ -27,9 +28,9 @@ const setup: VariantSetup = ({ root, undo }) => {
     if (!el) return;
     const rows = byLine(maskWords(el, undo));
     const all = rows.flat();
-    gsap.set(all, { yPercent: 105 });
+    gsap.set(all, { yPercent: 130, skewY: 6, transformOrigin: "0% 100%" });
     const tl = gsap.timeline({ delay });
-    rows.forEach((row, i) => tl.to(row, { yPercent: 0, duration: DUR, ease: EASE }, i * LINE_GAP));
+    rows.forEach((row, i) => tl.to(row, { yPercent: 0, skewY: 0, duration: DUR, ease: EASE }, i * LINE_GAP));
     play(el, tl);
   };
 
@@ -37,7 +38,7 @@ const setup: VariantSetup = ({ root, undo }) => {
   lines(p.aboutLabel);
   if (p.aboutLines.length) {
     gsap.set(p.aboutLines, lineHidden);
-    play(p.aboutLines[0], gsap.to(p.aboutLines, { yPercent: 0, clipPath: "inset(-20% -5% -20% -5%)", duration: DUR, ease: EASE, stagger: 0.1 }));
+    play(p.aboutLines[0], gsap.to(p.aboutLines, { ...lineShown, duration: DUR, ease: EASE, stagger: 0.1 }));
   }
   if (p.aboutBody) {
     Array.from(p.aboutBody.querySelectorAll<HTMLElement>("p")).forEach((para, i) => lines(para, i * 0.15));
@@ -47,8 +48,8 @@ const setup: VariantSetup = ({ root, undo }) => {
   // Showreel — 천천히 떠오름
   lines(p.reelLabel);
   if (p.reel) {
-    gsap.set(p.reel, { y: 80, opacity: 0 });
-    play(p.reel, gsap.to(p.reel, { y: 0, opacity: 1, duration: 1.6, ease: "power3.out" }), "top 92%");
+    gsap.set(p.reel, { y: 220, scale: 0.86, opacity: 0 });
+    play(p.reel, gsap.to(p.reel, { y: 0, scale: 1, opacity: 1, duration: 1.6, ease: "expo.out" }), "top 95%");
   }
 
   // Services
@@ -71,9 +72,12 @@ const setup: VariantSetup = ({ root, undo }) => {
       return w;
     });
     undo(() => wraps.forEach((w) => w.replaceWith(w.firstElementChild!)));
-    gsap.set(wraps, { yPercent: 105 });
+    gsap.set(wraps, { yPercent: 130 });
     play(p.partnersBox, gsap.to(wraps, { yPercent: 0, duration: DUR, ease: EASE, stagger: LINE_GAP * 2 }));
   }
+
+  // 쇼릴 화려한 효과(reelFx)
+  if (p.reel && !fx) blinds(p.reel, undo);
 
   p.links.forEach((a) => rollLink(a, undo));
 };

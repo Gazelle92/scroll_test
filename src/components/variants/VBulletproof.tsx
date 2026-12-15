@@ -4,6 +4,7 @@ import { HomeBody } from "./HomeBody";
 import { homeHeroImages } from "@/data/home";
 import { chars, gsap, homeParts, lineHidden, lineShown, rollLink, ScrollTrigger, velocity } from "./kit";
 import { VariantShell, type VariantSetup } from "./VariantShell";
+import { glitchBurst } from "./reelFx";
 
 /**
  * /3 — wearebulletproof.com 모션. 화면 배치는 Home과 같다(HomeSections 그대로), 모션만 다르다.
@@ -16,14 +17,14 @@ import { VariantShell, type VariantSetup } from "./VariantShell";
  */
 const FLICKER = homeHeroImages.slice(0, 10).map((i) => i.src);
 
-const setup: VariantSetup = ({ root, undo, frame }) => {
+const setup: VariantSetup = ({ root, undo, frame, fx }) => {
   const p = homeParts(root);
   const play = (trigger: Element | null, tween: gsap.core.Tween, start = "top 85%") =>
     trigger && gsap.timeline({ scrollTrigger: { trigger, start, toggleActions: "play none none reset" } }).add(tween);
   const up = (els: (Element | null)[], trigger: Element | null, stagger = 0.06) => {
     const list = els.filter(Boolean) as Element[];
     if (!list.length) return;
-    gsap.set(list, { y: 20, opacity: 0 });
+    gsap.set(list, { y: 60, opacity: 0 });
     play(trigger, gsap.to(list, { y: 0, opacity: 1, duration: 0.8, ease: "expo.out", stagger }));
   };
 
@@ -35,15 +36,15 @@ const setup: VariantSetup = ({ root, undo, frame }) => {
       zIndex: 1,
       backgroundColor: "var(--color-bg)",
       boxShadow: "0 0 0 100vw var(--color-bg)",
-      clipPath: "inset(0 -100vw)",
+      clipPath: "inset(-1px -100vw)", // 위아래 1px 겹쳐 섹션 사이 이음선이 보이지 않게
     });
     const shade = document.createElement("div");
     shade.style.cssText = "position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;z-index:5";
     p.hero.append(shade);
     undo(() => shade.remove());
     const scrollTrigger = { trigger: p.hero, start: "top top", end: "bottom top", scrub: true };
-    gsap.to(p.hero, { yPercent: 50, ease: "none", scrollTrigger });
-    gsap.to(shade, { opacity: 0.7, ease: "none", scrollTrigger });
+    gsap.to(p.hero, { yPercent: 50, scale: 0.86, ease: "none", scrollTrigger });
+    gsap.to(shade, { opacity: 0.85, ease: "none", scrollTrigger });
   }
 
   // About
@@ -100,19 +101,19 @@ const setup: VariantSetup = ({ root, undo, frame }) => {
         },
       },
     });
-    tl.fromTo(p.reel, { clipPath: "inset(30% 38% 30% 38%)" }, { clipPath: "inset(0% 0% 0% 0%)", ease: "power3.inOut" });
+    tl.fromTo(p.reel, { clipPath: "inset(40% 45% 40% 45%)" }, { clipPath: "inset(0% 0% 0% 0%)", ease: "power3.inOut" });
   }
 
   // Services 스포트라이트
   up([p.servicesLabel], p.servicesLabel);
   if (p.servicesTitle) {
     const moves = chars(p.servicesTitle, undo, true).map((c) => c.move);
-    gsap.set(moves, { yPercent: 110 });
-    play(p.servicesTitle, gsap.to(moves, { yPercent: 0, duration: 0.9, ease: "power4.out", stagger: 0.016 }));
+    gsap.set(moves, { yPercent: 130, skewY: 12, transformOrigin: "0% 100%" });
+    play(p.servicesTitle, gsap.to(moves, { yPercent: 0, skewY: 0, duration: 0.9, ease: "power4.out", stagger: 0.022 }));
   }
   const items = p.servicesLists.flatMap((ul) => Array.from(ul.children) as HTMLElement[]).filter((li) => !li.querySelector("a"));
   if (items.length && p.services) {
-    gsap.set(items, { opacity: 0.18 });
+    gsap.set(items, { opacity: 0.12 });
     let centers: number[] = [];
     const measure = () => {
       const sy = window.scrollY;
@@ -132,7 +133,7 @@ const setup: VariantSetup = ({ root, undo, frame }) => {
         const on = Math.abs(centers[k] - mid) < band;
         if (on === lit[k]) return;
         lit[k] = on;
-        gsap.to(el, { opacity: on ? 1 : 0.18, x: on ? 12 : 0, duration: 0.45, ease: "power3.out", overwrite: true });
+        gsap.to(el, { opacity: on ? 1 : 0.12, x: on ? 32 : 0, scale: on ? 1.08 : 1, transformOrigin: "0% 50%", duration: 0.45, ease: "power3.out", overwrite: true });
       });
     });
   }
@@ -157,6 +158,9 @@ const setup: VariantSetup = ({ root, undo, frame }) => {
       t.el.style.transform = `translate3d(${t.x.toFixed(2)}px,0,0)`;
     }
   });
+
+  // 쇼릴 화려한 효과(reelFx)
+  if (p.reel && !fx) glitchBurst(p.reel, undo);
 
   p.links.forEach((a) => rollLink(a, undo));
 };

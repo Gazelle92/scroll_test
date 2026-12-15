@@ -1,9 +1,10 @@
 "use client";
 
 import { useLenis } from "lenis/react";
-import { useEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { variants } from "@/data/variants";
 import { gsap, refreshWhenSettled, ScrollTrigger, setLerp } from "./kit";
+import { FX_EVENT, readFx, reelCanvas } from "./reelCanvas";
 import { RefCredit } from "./RefCredit";
 
 export type VariantKit = {
@@ -12,6 +13,8 @@ export type VariantKit = {
   undo: (fn: () => void) => void;
   /** 매 프레임 — 스크롤 위치(Lenis 부드러운 값), 지난 시간(초) */
   frame: (fn: (scroll: number, dt: number) => void) => void;
+  /** 쇼릴 캔버스 효과 번호(?fx=1~5, 0 = 없음) — 있으면 시안 자체의 쇼릴 효과(reelFx)는 쓰지 않는다 */
+  fx: number;
 };
 export type VariantSetup = (kit: VariantKit) => void;
 
@@ -54,13 +57,27 @@ export function VariantShell({
     return () => void setLerp(lenis, before);
   }, [lenis, lerp]);
 
+  // 우측 하단 상자에서 Video 번호를 바꾸면(새로고침 없이) 모션을 다시 걸고 영상 쪽으로 내려간다
+  const [fxRun, setFxRun] = useState(0);
+  const fxSeen = useRef(0);
+  useEffect(() => {
+    const on = () => setFxRun((n) => n + 1);
+    window.addEventListener(FX_EVENT, on);
+    return () => window.removeEventListener(FX_EVENT, on);
+  }, []);
+
   useEffect(() => {
     const root = ref.current;
+    const fxChanged = fxRun !== fxSeen.current;
+    fxSeen.current = fxRun;
     // 페이지에 들어올 때마다(다른 시안·페이지에서 옮겨 오거나 뒤로 가기로 돌아와도) 맨 위에서 시작한다.
     // 옮겨 갈 때 이 페이지의 모션은 아래 정리 함수가 모두 되돌리고, 들어올 때 처음부터 다시 건다(애니메이션 초기화)
-    lenisRef.current?.scrollTo(0, { immediate: true, force: true });
-    window.scrollTo(0, 0);
+    if (!fxChanged) {
+      lenisRef.current?.scrollTo(0, { immediate: true, force: true });
+      window.scrollTo(0, 0);
+    }
     if (reduced || !root) return;
+    const fx = readFx();
     let alive = true;
     const undos: (() => void)[] = [];
     const frames: ((scroll: number, dt: number) => void)[] = [];
@@ -73,11 +90,21 @@ export function VariantShell({
     document.fonts.ready.then(() => {
       if (!alive) return;
       ctx = gsap.context(() => {
-        setup({ root, undo: (fn) => undos.push(fn), frame: (fn) => frames.push(fn) });
+        const undo = (fn: () => void) => undos.push(fn);
+        setup({ root, undo, frame: (fn) => frames.push(fn), fx });
+        const reel = root.querySelector<HTMLElement>("[data-spread]");
+        if (fx && reel) reelCanvas(reel, fx, undo);
       }, root);
       refreshWhenSettled(root, (fn) => undos.push(fn));
       gsap.ticker.add(tick);
       ScrollTrigger.refresh();
+      // 효과를 바꿨으면 영상이 화면에 들어오기 직전 자리로 갔다가 내려가며 효과를 보여 준다
+      const reel = root.querySelector<HTMLElement>("[data-spread]");
+      if (fxChanged && reel) {
+        const top = reel.getBoundingClientRect().top + window.scrollY;
+        lenisRef.current?.scrollTo(top - window.innerHeight * 1.1, { immediate: true, force: true });
+        window.setTimeout(() => lenisRef.current?.scrollTo(top - window.innerHeight * 0.15, { duration: 1.2 }), 120);
+      }
     });
     return () => {
       alive = false;
@@ -85,7 +112,7 @@ export function VariantShell({
       ctx?.revert();
       undos.reverse().forEach((f) => f());
     };
-  }, [reduced, setup]);
+  }, [reduced, setup, fxRun]);
 
   return (
     <div ref={ref} data-variant={id} data-own-motion={own ? "" : undefined}>

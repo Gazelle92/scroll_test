@@ -3,6 +3,7 @@
 import { gsap, homeParts, lineHidden, lineShown, rollLink } from "./kit";
 import { HomeBody } from "./HomeBody";
 import { VariantShell, type VariantSetup } from "./VariantShell";
+import { lightLeak } from "./reelFx";
 
 /**
  * /8 — brandonyasin.com 모션. 화면 배치는 Home과 같다(HomeSections 그대로), 모션만 다르다.
@@ -13,15 +14,15 @@ import { VariantShell, type VariantSetup } from "./VariantShell";
  * - About 헤드라인: 줄마다 마스크 업(1초 expo.out)
  * - Services 목록·파트너 줄: 차례로 떠오른다
  */
-const setup: VariantSetup = ({ root, undo }) => {
+const setup: VariantSetup = ({ root, undo, fx }) => {
   const p = homeParts(root);
   const play = (trigger: Element | null, tween: gsap.core.Tween | gsap.core.Timeline, start = "top 88%") =>
     trigger && gsap.timeline({ scrollTrigger: { trigger, start, toggleActions: "play none none reset" } }).add(tween);
   const soft = (els: (Element | null)[], trigger: Element | null, stagger = 0.06) => {
     const list = els.filter(Boolean) as Element[];
     if (!list.length) return;
-    gsap.set(list, { y: 24, opacity: 0 });
-    play(trigger, gsap.to(list, { y: 0, opacity: 1, duration: 0.7, ease: "power2.out", stagger }));
+    gsap.set(list, { y: 70, opacity: 0, filter: "blur(12px)" });
+    play(trigger, gsap.to(list, { y: 0, opacity: 1, filter: "blur(0px)", duration: 0.9, ease: "expo.out", stagger, clearProps: "filter" }));
   };
 
   // About
@@ -38,7 +39,7 @@ const setup: VariantSetup = ({ root, undo }) => {
     gsap.set(p.reel, { clipPath: "inset(100% 0% 0% 0%)" });
     const tl = gsap.timeline();
     tl.to(p.reel, { clipPath: "inset(0% 0% 0% 0%)", duration: 1.5, ease: "expo.inOut" }, 0);
-    if (p.reelVideo) tl.fromTo(p.reelVideo, { scale: 1.3 }, { scale: 1, duration: 2, ease: "expo.out" }, 0.15);
+    if (p.reelVideo) tl.fromTo(p.reelVideo, { scale: 1.8, rotate: 4 }, { scale: 1, rotate: 0, duration: 2, ease: "expo.out" }, 0.1);
     play(p.reel, tl, "top 80%");
   }
 
@@ -49,6 +50,9 @@ const setup: VariantSetup = ({ root, undo }) => {
   // Partners
   soft([p.partnersLabel], p.partnersLabel);
   if (p.partnersBox) soft(Array.from(p.partnersBox.children), p.partnersBox, 0.12);
+
+  // 쇼릴 화려한 효과(reelFx)
+  if (p.reel && !fx) lightLeak(p.reel, undo);
 
   p.links.forEach((a) => rollLink(a, undo));
 };

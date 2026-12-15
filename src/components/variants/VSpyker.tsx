@@ -3,6 +3,7 @@
 import { HomeBody } from "./HomeBody";
 import { chars, gsap, homeParts, lineHidden, lineShown, rollLink } from "./kit";
 import { VariantShell, type VariantSetup } from "./VariantShell";
+import { glareTilt } from "./reelFx";
 
 /**
  * /2 — spykercars.com 모션. 화면 배치는 Home과 같다(HomeSections 그대로), 모션만 다르다.
@@ -14,22 +15,22 @@ import { VariantShell, type VariantSetup } from "./VariantShell";
  * - 링크(ALT Experience·View All Work): 마우스를 올리면 글자가 위로 빠지고 같은 글자가 아래에서 올라온다(Spyker 버튼)
  * 위로 되돌아가 시작선 아래로 내려가면 숨김으로 되돌려, 다시 내려올 때 또 재생한다.
  */
-const setup: VariantSetup = ({ root, undo }) => {
+const setup: VariantSetup = ({ root, undo, fx }) => {
   const p = homeParts(root);
   const play = (trigger: Element | null, tween: gsap.core.Tween, start = "top 88%") =>
     trigger && gsap.timeline({ scrollTrigger: { trigger, start, toggleActions: "play none none reset" } }).add(tween);
   const up = (els: (Element | null)[], trigger: Element | null, stagger = 0.07) => {
     const list = els.filter(Boolean) as Element[];
     if (!list.length) return;
-    gsap.set(list, { y: 24, opacity: 0 });
-    play(trigger, gsap.to(list, { y: 0, opacity: 1, duration: 0.9, ease: "expo.out", stagger }));
+    gsap.set(list, { y: 60, skewY: 4, opacity: 0, transformOrigin: "0% 100%" });
+    play(trigger, gsap.to(list, { y: 0, skewY: 0, opacity: 1, duration: 0.9, ease: "expo.out", stagger }));
   };
 
   // About
   up([p.aboutLabel], p.aboutLabel);
   if (p.aboutLines.length) {
     gsap.set(p.aboutLines, lineHidden);
-    play(p.aboutLines[0], gsap.to(p.aboutLines, { ...lineShown, duration: 1.1, ease: "expo.out", stagger: 0.12 }));
+    play(p.aboutLines[0], gsap.to(p.aboutLines, { ...lineShown, duration: 1.1, ease: "expo.out", stagger: 0.14 }));
   }
   if (p.aboutBody) up(Array.from(p.aboutBody.children), p.aboutBody, 0.08);
 
@@ -37,10 +38,10 @@ const setup: VariantSetup = ({ root, undo }) => {
   up([p.reelLabel], p.reelLabel);
   if (p.reel) {
     const tl = gsap.timeline({ scrollTrigger: { trigger: p.reel, start: "top 95%", end: "top 20%", scrub: 1 } });
-    tl.fromTo(p.reel, { clipPath: "inset(0% 16% 0% 16% round 24px)" }, { clipPath: "inset(0% 0% 0% 0% round 0px)", ease: "power2.out" }, 0);
+    tl.fromTo(p.reel, { clipPath: "inset(8% 32% 8% 32% round 40px)" }, { clipPath: "inset(0% 0% 0% 0% round 0px)", ease: "power2.out" }, 0);
     if (p.reelVideo) {
-      tl.fromTo(p.reelVideo, { scale: 1.2 }, { scale: 1, ease: "power2.out" }, 0);
-      gsap.fromTo(p.reelVideo, { yPercent: 0 }, { yPercent: -6, ease: "none", scrollTrigger: { trigger: p.reel, start: "top 20%", end: "bottom top", scrub: true } });
+      tl.fromTo(p.reelVideo, { scale: 1.5 }, { scale: 1, ease: "power2.out" }, 0);
+      gsap.fromTo(p.reelVideo, { yPercent: 0 }, { yPercent: -12, ease: "none", scrollTrigger: { trigger: p.reel, start: "top 20%", end: "bottom top", scrub: true } });
     }
   }
 
@@ -48,14 +49,17 @@ const setup: VariantSetup = ({ root, undo }) => {
   up([p.servicesLabel], p.servicesLabel);
   if (p.servicesTitle) {
     const moves = chars(p.servicesTitle, undo, true).map((c) => c.move);
-    gsap.set(moves, { yPercent: 105 });
-    play(p.servicesTitle, gsap.to(moves, { yPercent: 0, duration: 1.1, ease: "expo.out", stagger: 0.022 }));
+    gsap.set(moves, { yPercent: 120, rotate: 12, transformOrigin: "0% 100%" });
+    play(p.servicesTitle, gsap.to(moves, { yPercent: 0, rotate: 0, duration: 1.1, ease: "expo.out", stagger: 0.03 }));
   }
   p.servicesLists.forEach((ul) => up(Array.from(ul.children), ul));
 
   // Partners
   up([p.partnersLabel], p.partnersLabel);
   if (p.partnersBox) up(Array.from(p.partnersBox.children), p.partnersBox, 0.12);
+
+  // 쇼릴 화려한 효과(reelFx)
+  if (p.reel && !fx) glareTilt(p.reel, undo);
 
   p.links.forEach((a) => rollLink(a, undo));
 };

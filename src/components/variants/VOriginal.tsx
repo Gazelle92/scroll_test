@@ -12,7 +12,7 @@ const none: VariantSetup = () => {};
 export function VOriginal() {
   return (
     <VariantShell id="1" setup={none} own={false}>
-      <HomeBody />
+      <HomeBody intro={1} />
     </VariantShell>
   );
 }

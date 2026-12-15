@@ -3,6 +3,7 @@
 import { chars, gsap, homeParts, maskWords, rollLink } from "./kit";
 import { HomeBody } from "./HomeBody";
 import { VariantShell, type VariantSetup } from "./VariantShell";
+import { colorWipe } from "./reelFx";
 
 /**
  * /6 — fineacts.co 모션. 화면 배치는 Home과 같다(HomeSections 그대로), 모션만 다르다.
@@ -12,9 +13,9 @@ import { VariantShell, type VariantSetup } from "./VariantShell";
  * - 목록(Services·파트너 줄): 줄이 하나씩 올라온다(Fine Acts 작업 목록)
  * - Showreel: 다음 패널이 올라와 덮듯 아래에서 140px 올라오며 0.9 → 1배(스크롤에 묶임, Fine Acts 색 패널)
  */
-const POP = "back.out(1.7)";
+const POP = "back.out(2.4)";
 
-const setup: VariantSetup = ({ root, undo }) => {
+const setup: VariantSetup = ({ root, undo, fx }) => {
   const p = homeParts(root);
   const play = (trigger: Element | null, tween: gsap.core.Tween | gsap.core.Timeline, start = "top 88%") =>
     trigger && gsap.timeline({ scrollTrigger: { trigger, start, toggleActions: "play none none reset" } }).add(tween);
@@ -25,20 +26,20 @@ const setup: VariantSetup = ({ root, undo }) => {
     const ws = maskWords(el, undo);
     ws.forEach(({ box }) => (box.style.clipPath = "none"));
     const moves = ws.map((w) => w.move);
-    gsap.set(moves, { y: "0.8em", rotate: 6, opacity: 0, transformOrigin: "0% 100%" });
+    gsap.set(moves, { y: "1.4em", rotate: 14, opacity: 0, transformOrigin: "0% 100%" });
     play(el, gsap.to(moves, { y: 0, rotate: 0, opacity: 1, duration: 0.9, ease: POP, stagger: 0.025, delay }));
   };
   /** 항목(줄)마다 올라옴 */
   const rows = (items: Element[], trigger: Element | null, gap = 0.08) => {
     if (!items.length) return;
-    gsap.set(items, { y: 40, opacity: 0 });
-    play(trigger, gsap.to(items, { y: 0, opacity: 1, duration: 0.8, ease: "power3.out", stagger: gap }));
+    gsap.set(items, { y: 90, rotate: 4, opacity: 0, transformOrigin: "0% 100%" });
+    play(trigger, gsap.to(items, { y: 0, rotate: 0, opacity: 1, duration: 0.9, ease: POP, stagger: gap }));
   };
 
   // About
   popWords(p.aboutLabel);
   if (p.aboutLines.length) {
-    gsap.set(p.aboutLines, { yPercent: 70, rotate: 3, opacity: 0, transformOrigin: "0% 100%" });
+    gsap.set(p.aboutLines, { yPercent: 110, rotate: 6, opacity: 0, transformOrigin: "0% 100%" });
     play(p.aboutLines[0], gsap.to(p.aboutLines, { yPercent: 0, rotate: 0, opacity: 1, duration: 1, ease: POP, stagger: 0.12 }));
   }
   if (p.aboutBody) {
@@ -52,8 +53,8 @@ const setup: VariantSetup = ({ root, undo }) => {
   if (p.reel) {
     gsap.fromTo(
       p.reel,
-      { y: 140, scale: 0.9, borderRadius: 28 },
-      { y: 0, scale: 1, borderRadius: 0, ease: "power2.out", scrollTrigger: { trigger: p.reel, start: "top bottom", end: "top 30%", scrub: 0.8 } },
+      { y: 320, scale: 0.78, rotate: -3, borderRadius: 48 },
+      { y: 0, scale: 1, rotate: 0, borderRadius: 0, ease: "power2.out", scrollTrigger: { trigger: p.reel, start: "top bottom", end: "top 30%", scrub: 0.8 } },
     );
   }
 
@@ -61,14 +62,17 @@ const setup: VariantSetup = ({ root, undo }) => {
   popWords(p.servicesLabel);
   if (p.servicesTitle) {
     const moves = chars(p.servicesTitle, undo).map((c) => c.move);
-    gsap.set(moves, { yPercent: 80, rotate: 10, opacity: 0, transformOrigin: "50% 100%" });
-    play(p.servicesTitle, gsap.to(moves, { yPercent: 0, rotate: 0, opacity: 1, duration: 0.9, ease: POP, stagger: 0.03 }));
+    gsap.set(moves, { yPercent: 140, rotate: 28, scale: 0.5, opacity: 0, transformOrigin: "50% 100%" });
+    play(p.servicesTitle, gsap.to(moves, { yPercent: 0, rotate: 0, scale: 1, opacity: 1, duration: 0.9, ease: POP, stagger: 0.035 }));
   }
   p.servicesLists.forEach((ul) => rows(Array.from(ul.children), ul));
 
   // Partners
   popWords(p.partnersLabel);
   if (p.partnersBox) rows(Array.from(p.partnersBox.children), p.partnersBox, 0.15);
+
+  // 쇼릴 화려한 효과(reelFx)
+  if (p.reel && !fx) colorWipe(p.reel, undo);
 
   p.links.forEach((a) => rollLink(a, undo));
 };

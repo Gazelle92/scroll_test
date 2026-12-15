@@ -7,6 +7,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { cutAt, cutEdge, LOADING_CUTS } from "@/lib/imageCut";
 import { warmCache } from "@/lib/warmCache";
 import { arrivedByNavigation } from "@/lib/appState";
+import { introLoading, introSkipEntrance, readIntroStyle, type IntroStyle } from "./introStyles";
 import { FRAME_MS, heroFrames, heroStage, LOW_FRAME_MS, stackTopImage, TUNNEL_LAYOUTS } from "./tunnelStage";
 import { FOLLOW_REST, FRAG, GLOW_INTRO_END, GLOW_KEYS as KEYS, GLOW_RISE, GLOW_START, GLOW_STILL, VERT, glowAt, type GlowParams } from "./glowShader";
 
@@ -139,20 +140,24 @@ function createGlow(canvas: HTMLCanvasElement) {
  * 마지막 이미지가 먼저 오른쪽 끝으로 가며 나머지가 뒤따라 짝 펼쳐진다(덩어리째 움직이지 않음, 투명도 변화 없음).
  * 다 펼쳐지면 자동 이동 속도를 0에서 부드럽게 올린다. 셰이더(HeroTunnel)가 heroStage 값을 매 프레임 읽는다.
  */
-function unfoldCards(stage: HTMLElement, tl: gsap.core.Timeline, at: number, outer: number) {
+function unfoldCards(stage: HTMLElement, tl: gsap.core.Timeline, at: number, outer: number, burst = false) {
+  // burst(인트로 2 — "팡" 터지듯): 카드가 거의 한꺼번에(간격 1/4) 2.6배 빠르게, 끝에서 살짝 넘쳤다 돌아오는 곡선으로 펼쳐진다
+  const dur = burst ? SPREAD_DURATION / 2.6 : SPREAD_DURATION;
+  const gap = burst ? SPREAD_GAP / 4 : SPREAD_GAP;
+  const ease = burst ? "back.out(2.2)" : spreadEase;
   tl.set(stage, { opacity: 1 }, at);
   const steps = { ...heroStage.unfold }; // GSAP이 배열 칸을 직접 바꾸도록 객체로 감싼다
   for (let step = 0; step <= outer; step++) {
     tl.fromTo(
       steps,
       { [step]: 0 },
-      { [step]: 1, duration: SPREAD_DURATION, ease: spreadEase, onUpdate: () => (heroStage.unfold[step] = steps[step]) },
-      at + (outer - step) * SPREAD_GAP,
+      { [step]: 1, duration: dur, ease, onUpdate: () => (heroStage.unfold[step] = steps[step]) },
+      at + (outer - step) * gap,
     );
   }
   // 다 펼쳐지고 0.5초 뒤 카드가 움직이기 시작한다. 한 칸 이동 곡선은 출발이 아주 느려 처음 약 0.3초는
   // 움직임이 눈에 띄지 않으므로, 그만큼 앞당겨 시작한다(속도는 바로 1 — 곡선이 부드럽게 출발시킨다)
-  tl.call(startSliding, [0], at + outer * SPREAD_GAP + SPREAD_DURATION * 0.7 + SLIDE_DELAY - 0.3);
+  tl.call(startSliding, [0], at + outer * gap + dur * 0.7 + SLIDE_DELAY - 0.3);
 }
 
 /** 자동 이동 속도를 0 → 1로 올린다(짧은 가속 구간이 있어 출발이 튀지 않음) */
@@ -176,8 +181,12 @@ const posterStyle = {
   "--pl-d": posterD.l, "--pw-d": posterD.w, "--pt-d": posterD.t, "--ph-d": posterD.h,
 } as CSSProperties;
 
-/** skipOnNav: 사이트 안에서 페이지를 옮겨 왔으면(첫 화면이 아니면) 로딩 인트로 없이 바로 펼쳐진 상태로 시작(모션 시안 /1 ~ /4) */
-export function HeroIntro({ children, skipOnNav = false }: { children: ReactNode; skipOnNav?: boolean }) {
+/**
+ * skipOnNav: 사이트 안에서 페이지를 옮겨 왔으면(첫 화면이 아니면) 로딩 인트로 없이 바로 펼쳐진 상태로 시작(모션 시안 /1 ~ /8)
+ * introStyle: 인트로 스타일 기본값(1 기존 · 2 3D · 3 커튼(+로고) · 4 카운터 — introStyles.ts). 주소 ?intro=로 바꿀 수 있다.
+ *   실제 Home(/)은 1(이 속성을 넘기지 않는다)
+ */
+export function HeroIntro({ children, skipOnNav = false, introStyle }: { children: ReactNode; skipOnNav?: boolean; introStyle?: IntroStyle }) {
   const pathname = usePathname();
   // 서버 렌더·첫 진입은 true. skipOnNav면 사이트 안 이동일 때 건너뛴다
   const [intro] = useState(() => !played && !(skipOnNav && arrivedByNavigation(pathname)));
@@ -409,6 +418,11 @@ export function HeroIntro({ children, skipOnNav = false }: { children: ReactNode
 
     let tl: gsap.core.Timeline | undefined;
     if (!intro && !reduced) startSliding(1.2); // 다른 페이지에서 돌아오면 펼침 없이 바로 흐른다
+    // 모션 시안: 인트로 스타일(주소 ?intro=가 있으면 그 값). 실제 Home은 introStyle 없음 → 1(기존)
+    const style = introStyle ? readIntroStyle(introStyle) : 1;
+    const root = cards.parentElement as HTMLElement; // [data-hero-intro]
+    let lookCleanup = () => {};
+    if (!intro && !reduced) introSkipEntrance(style, cards, root);
 
     let loadRaf = 0;
     let stopLoader = () => cancelAnimationFrame(loadRaf);
@@ -419,6 +433,8 @@ export function HeroIntro({ children, skipOnNav = false }: { children: ReactNode
       const box = loader.querySelector<HTMLElement>("[data-loader-box]")!;
       const paper = loader.querySelector("canvas")!;
       const ctx = paper.getContext("2d")!;
+      const look = introLoading(style, { root, cards, loader, box, paper, canvas }, LOAD_FROM, LOAD_TO);
+      lookCleanup = look.cleanup;
       const frames = heroFrames();
       const orange = getComputedStyle(document.documentElement).getPropertyValue("--color-brand").trim();
       // 컷 순서: 맨 위에 겹칠 카드 이미지(top)의 다음 장부터 나머지 14장을 차례로 돌고(컷이 더 많으면 처음부터 반복),
@@ -480,11 +496,7 @@ export function HeroIntro({ children, skipOnNav = false }: { children: ReactNode
       // 잠깐 바빠도 끊기지 않는다. 주황 상자도 같은 시계(grow 시간)를 따라 걷힌다. 받는 게 늦으면 grow를 잠시 멈춘다.
       const grow = reduced
         ? undefined
-        : box.animate([{ transform: `scale(${LOAD_FROM})` }, { transform: `scale(${LOAD_TO})` }], {
-            duration: MIN_LOADING_MS,
-            easing: "linear",
-            fill: "forwards",
-          });
+        : box.animate(look.grow.keyframes, { duration: MIN_LOADING_MS, easing: look.grow.easing, fill: "forwards" });
       const start = performance.now();
       let prev = start;
       let loadP = 0; // 받은 비율(부드럽게 따라감)
@@ -496,6 +508,7 @@ export function HeroIntro({ children, skipOnNav = false }: { children: ReactNode
       let spreadK = Infinity; // 펼치는 박자 경계 번호(spreadT = cutEdge(spreadK))
       let from = 0; // 다 받았을 때의 진행률
       let spreading = false;
+      let lastCut = -1;
       // 막대가 다 차는 박자에 같은 자리·크기의 셰이더 카드가 이어받아 바로 펼쳐진다.
       // 같은 프레임에 막대 그리기가 먼저 멈춰도 다 찬 마지막 장면이 남도록 한 번 그려 두고 멈춘다
       const spread = () => {
@@ -511,10 +524,15 @@ export function HeroIntro({ children, skipOnNav = false }: { children: ReactNode
             warmCache(); // 아래쪽 쇼릴 포스터를 한가할 때 미리 받아 둔다
           },
         });
-        tl.set(loader, { autoAlpha: 0 }, 0.05);
-        if (reduced) tl.set(cards, { opacity: 1 }, 0);
-        else unfoldCards(cards, tl, 0, outer);
-        tl.fromTo(header, { opacity: 0 }, { opacity: 1, duration: 0.8, ease: "none" }, 0.3);
+        if (reduced) {
+          tl.set(loader, { autoAlpha: 0 }, 0.05);
+          tl.set(cards, { opacity: 1 }, 0);
+          look.cleanup();
+        } else {
+          const t = tl;
+          look.spread(t, (at, burst) => unfoldCards(cards, t, at, outer, burst));
+        }
+        tl.fromTo(header, { opacity: 0 }, { opacity: 1, duration: 0.8, ease: "none" }, reduced ? 0.3 : look.headerAt);
       };
       const tick = (now: number) => {
         loadRaf = requestAnimationFrame(tick);
@@ -533,6 +551,11 @@ export function HeroIntro({ children, skipOnNav = false }: { children: ReactNode
         prev = now;
         if (t >= spreadT) return spread();
         const k = cutAt(t);
+        if (k !== lastCut) {
+          lastCut = k;
+          look.onCut(k);
+        }
+        look.onProgress(progress);
         paint(k >= spreadK - 1 ? top : pool[k % pool.length], progress);
       };
       if (!reduced) loadRaf = requestAnimationFrame(tick);
@@ -564,6 +587,7 @@ export function HeroIntro({ children, skipOnNav = false }: { children: ReactNode
       cancelled = true;
       tl?.kill();
       stopLoader();
+      lookCleanup();
       gsap.killTweensOf(heroStage);
       if (raf) cancelAnimationFrame(raf);
       io.disconnect();
@@ -573,7 +597,7 @@ export function HeroIntro({ children, skipOnNav = false }: { children: ReactNode
       window.removeEventListener("pointermove", onMove);
       document.documentElement.removeEventListener("pointerleave", onLeave);
     };
-  }, [intro]);
+  }, [intro, introStyle]);
 
   // 로딩 중에는 스크롤을 잠근다
   useEffect(() => {
