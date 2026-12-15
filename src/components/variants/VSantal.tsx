@@ -18,7 +18,7 @@ const DUR = 1.2;
 const EASE = "power4.out";
 const LINE_GAP = 0.09;
 
-const setup: VariantSetup = ({ root, undo, fx }) => {
+const setup: VariantSetup = ({ root, undo }) => {
   const p = homeParts(root);
   const play = (trigger: Element | null, tween: gsap.core.Tween | gsap.core.Timeline, start = "top 88%") =>
     trigger && gsap.timeline({ scrollTrigger: { trigger, start, toggleActions: "play none none reset" } }).add(tween);
@@ -77,7 +77,7 @@ const setup: VariantSetup = ({ root, undo, fx }) => {
   }
 
   // 쇼릴 화려한 효과(reelFx)
-  if (p.reel && !fx) blinds(p.reel, undo);
+  if (p.reel) blinds(p.reel, undo);
 
   p.links.forEach((a) => rollLink(a, undo));
 };

@@ -21,9 +21,9 @@ export function readIntroStyle(fallback: IntroStyle): IntroStyle {
   return n >= 1 && n <= 4 ? (n as IntroStyle) : fallback;
 }
 
-/** 3D: 카드 무대가 뒤로 젖혀진 자세 → 정면 */
-const STAGE_3D = { transformPerspective: 1400, rotateX: 38, rotateY: -18, scale: 0.62, transformOrigin: "50% 60%" };
-const STAGE_FLAT = { rotateX: 0, rotateY: 0, scale: 1 };
+/** 3D: 카드 무대가 뒤로 젖혀진 자세 → 정면. 크기는 바꾸지 않는다(확대 없이 — 고객 피드백 12/15) */
+const STAGE_3D = { transformPerspective: 1400, rotateX: 38, rotateY: -18, transformOrigin: "50% 60%" };
+const STAGE_FLAT = { rotateX: 0, rotateY: 0 };
 
 type Parts = { root: HTMLElement; cards: HTMLElement; loader: HTMLElement; box: HTMLElement; paper: HTMLCanvasElement; canvas: HTMLElement };
 
@@ -70,12 +70,11 @@ export function introLoading(style: IntroStyle, parts: Parts, LOAD_FROM: number,
         easing: "cubic-bezier(0.2, 0.9, 0.3, 1)",
       });
     spread = (tl, unfold) => {
-      // "팡" — 젖혀진 무대가 0.3초 만에 정면으로 튀어나오며 1.15배로 터졌다가 탄성 있게 1배로, 카드는 한꺼번에 빠르게 펼쳐진다.
-      // 터지는 순간 화면이 하얗게 번쩍이고 히어로가 짧게 흔들린다
+      // "팡" — 젖혀진 무대가 0.35초 만에 정면으로 탁 펴지고(살짝 넘쳤다 탄성 있게 돌아옴, 크기는 그대로) 카드는 한꺼번에
+      // 빠르게 펼쳐진다. 터지는 순간 화면이 하얗게 번쩍이고 히어로가 짧게 흔들린다
       tl.set(loader, { autoAlpha: 0 }, 0.05);
       unfold(0, true);
-      tl.fromTo(stage, { ...STAGE_3D }, { rotateX: 0, rotateY: 0, scale: 1.15, duration: 0.3, ease: "expo.out" }, 0);
-      tl.to(stage, { scale: 1, duration: 1.1, ease: "elastic.out(1, 0.45)", clearProps: "transform" }, 0.3);
+      tl.fromTo(stage, { ...STAGE_3D }, { ...STAGE_FLAT, duration: 0.9, ease: "elastic.out(1, 0.5)", clearProps: "transform" }, 0);
       tl.fromTo(canvas, { filter: "brightness(3.2) saturate(1.6)" }, { filter: "brightness(1) saturate(1)", duration: 0.7, ease: "expo.out", clearProps: "filter" }, 0);
       tl.fromTo(root, { x: 0, y: 0 }, { keyframes: { x: [0, -14, 11, -7, 4, 0], y: [0, 9, -7, 4, -2, 0] }, duration: 0.45, ease: "none", clearProps: "transform" }, 0.02);
     };

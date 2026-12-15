@@ -14,7 +14,7 @@ import { lightLeak } from "./reelFx";
  * - About 헤드라인: 줄마다 마스크 업(1초 expo.out)
  * - Services 목록·파트너 줄: 차례로 떠오른다
  */
-const setup: VariantSetup = ({ root, undo, fx }) => {
+const setup: VariantSetup = ({ root, undo }) => {
   const p = homeParts(root);
   const play = (trigger: Element | null, tween: gsap.core.Tween | gsap.core.Timeline, start = "top 88%") =>
     trigger && gsap.timeline({ scrollTrigger: { trigger, start, toggleActions: "play none none reset" } }).add(tween);
@@ -52,7 +52,7 @@ const setup: VariantSetup = ({ root, undo, fx }) => {
   if (p.partnersBox) soft(Array.from(p.partnersBox.children), p.partnersBox, 0.12);
 
   // 쇼릴 화려한 효과(reelFx)
-  if (p.reel && !fx) lightLeak(p.reel, undo);
+  if (p.reel) lightLeak(p.reel, undo);
 
   p.links.forEach((a) => rollLink(a, undo));
 };

@@ -4,13 +4,11 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSyncExternalStore } from "react";
 import { INTRO_STYLES, readIntroStyle } from "@/components/home/introStyles";
-import { FX_EVENT, readFx, REEL_FX, setFx } from "./reelCanvas";
 import { variants, type Variant } from "@/data/variants";
 import { cn } from "@/lib/cn";
 
 const noop = () => () => {};
-const onFx = (cb: () => void) => (window.addEventListener(FX_EVENT, cb), () => window.removeEventListener(FX_EVENT, cb));
-/** 지금 주소의 검색어(?intro=·?fx=)에서 key만 바꾼 주소 */
+/** 지금 주소의 검색어(?intro=)에서 key만 바꾼 주소 */
 const withParam = (pathname: string, search: string, key: string, value: string | null) => {
   const q = new URLSearchParams(search);
   if (value === null) q.delete(key);
@@ -22,7 +20,6 @@ const withParam = (pathname: string, search: string, key: string, value: string 
 /**
  * 모션 시안 검수용 — 화면 우측 하단의 작은 반투명 상자.
  * 1줄: 섹션 모션 시안 번호(/1 ~ /8, 사이트 안 이동). 2줄: 인트로 스타일 번호(1 ~ 4) — 새로고침으로 이동해 로딩부터 다시 본다(?intro=).
- * 3줄: 쇼릴 캔버스 효과 번호(1 ~ 5, ?fx=) — 새로고침 없이 바꾸고 영상 쪽으로 내려가 보여 준다. 고른 번호를 다시 누르면 끈다.
  * 그 아래: 지금 섹션 모션·인트로가 참고한 사이트 링크(새 창). 평소에는 흐리고 마우스를 올리면 진해진다.
  */
 export function RefCredit({ variant }: { variant: Variant }) {
@@ -30,8 +27,7 @@ export function RefCredit({ variant }: { variant: Variant }) {
   const fallback = variant.id === "1" ? 1 : 2;
   // 서버·첫 그림은 기본값, 브라우저에서 주소 ?intro=를 읽는다
   const intro = useSyncExternalStore(noop, () => readIntroStyle(fallback), () => fallback);
-  const fx = useSyncExternalStore(onFx, readFx, () => 0);
-  const search = useSyncExternalStore(onFx, () => window.location.search, () => "");
+  const search = useSyncExternalStore(noop, () => window.location.search, () => "");
   const keep = new URLSearchParams(search);
   if (intro === fallback) keep.delete("intro");
   const query = keep.toString() ? `?${keep}` : "";
@@ -60,14 +56,6 @@ export function RefCredit({ variant }: { variant: Variant }) {
           <a key={s.id} href={withParam(pathname, search, "intro", String(s.id))} aria-current={s.id === intro ? "true" : undefined} title={s.name} className={dot(s.id === intro)}>
             {s.id}
           </a>
-        ))}
-      </nav>
-      <nav aria-label="쇼릴 효과" className="flex items-center gap-4">
-        <span className="mr-4 text-white/60">Video</span>
-        {REEL_FX.map((f) => (
-          <button key={f.id} type="button" title={f.name} aria-pressed={f.id === fx} onClick={() => setFx(f.id === fx ? 0 : f.id)} className={dot(f.id === fx)}>
-            {f.id}
-          </button>
         ))}
       </nav>
       <ul className="flex flex-col gap-4">

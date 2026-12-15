@@ -11,9 +11,9 @@ import { VariantShell, type VariantSetup } from "./VariantShell";
  * 시안 번호 체계로 옮겨 레퍼런스 상자와 함께 보여준다. 큰 제목·쇼릴·GNB는 MotionV2가, 본문 글자 등장은 기존 Reveal이 건다.
  */
 /** 모션은 MotionV2가 걸고, 여기서는 쇼릴 위 효과만 더한다(reelFx) */
-const setup: VariantSetup = ({ root, undo, frame, fx }) => {
+const setup: VariantSetup = ({ root, undo, frame }) => {
   const p = homeParts(root);
-  if (p.reel && !fx) neonSheen(p.reel, undo, frame);
+  if (p.reel) neonSheen(p.reel, undo, frame);
 };
 
 export function VPremotio() {

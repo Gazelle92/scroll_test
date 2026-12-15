@@ -13,7 +13,7 @@ import { tileFlip } from "./reelFx";
  * - Services 목록: 목록 칸 안에서 항목들이 아래에서 위로 굴러 올라와 멈춘다(Format 세로 단어 티커)
  * - 링크: 글자 굴리기
  */
-const setup: VariantSetup = ({ root, undo, fx }) => {
+const setup: VariantSetup = ({ root, undo }) => {
   const p = homeParts(root);
   const play = (trigger: Element | null, tween: gsap.core.Tween | gsap.core.Timeline, start = "top 88%") =>
     trigger && gsap.timeline({ scrollTrigger: { trigger, start, toggleActions: "play none none reset" } }).add(tween);
@@ -73,7 +73,7 @@ const setup: VariantSetup = ({ root, undo, fx }) => {
   }
 
   // 쇼릴 화려한 효과(reelFx)
-  if (p.reel && !fx) tileFlip(p.reel, undo);
+  if (p.reel) tileFlip(p.reel, undo);
 
   p.links.forEach((a) => rollLink(a, undo));
 };

@@ -17,7 +17,7 @@ import { glitchBurst } from "./reelFx";
  */
 const FLICKER = homeHeroImages.slice(0, 10).map((i) => i.src);
 
-const setup: VariantSetup = ({ root, undo, frame, fx }) => {
+const setup: VariantSetup = ({ root, undo, frame }) => {
   const p = homeParts(root);
   const play = (trigger: Element | null, tween: gsap.core.Tween, start = "top 85%") =>
     trigger && gsap.timeline({ scrollTrigger: { trigger, start, toggleActions: "play none none reset" } }).add(tween);
@@ -160,7 +160,7 @@ const setup: VariantSetup = ({ root, undo, frame, fx }) => {
   });
 
   // 쇼릴 화려한 효과(reelFx)
-  if (p.reel && !fx) glitchBurst(p.reel, undo);
+  if (p.reel) glitchBurst(p.reel, undo);
 
   p.links.forEach((a) => rollLink(a, undo));
 };

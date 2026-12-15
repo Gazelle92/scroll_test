@@ -15,7 +15,7 @@ import { glareTilt } from "./reelFx";
  * - 링크(ALT Experience·View All Work): 마우스를 올리면 글자가 위로 빠지고 같은 글자가 아래에서 올라온다(Spyker 버튼)
  * 위로 되돌아가 시작선 아래로 내려가면 숨김으로 되돌려, 다시 내려올 때 또 재생한다.
  */
-const setup: VariantSetup = ({ root, undo, fx }) => {
+const setup: VariantSetup = ({ root, undo }) => {
   const p = homeParts(root);
   const play = (trigger: Element | null, tween: gsap.core.Tween, start = "top 88%") =>
     trigger && gsap.timeline({ scrollTrigger: { trigger, start, toggleActions: "play none none reset" } }).add(tween);
@@ -59,7 +59,7 @@ const setup: VariantSetup = ({ root, undo, fx }) => {
   if (p.partnersBox) up(Array.from(p.partnersBox.children), p.partnersBox, 0.12);
 
   // 쇼릴 화려한 효과(reelFx)
-  if (p.reel && !fx) glareTilt(p.reel, undo);
+  if (p.reel) glareTilt(p.reel, undo);
 
   p.links.forEach((a) => rollLink(a, undo));
 };
