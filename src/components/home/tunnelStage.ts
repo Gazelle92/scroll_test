@@ -37,6 +37,19 @@ export const TUNNEL_LAYOUTS = {
   mobile: makeLayout({ w: 360, h: 340, cw: 112, ch: 63, grow: 1.3, tilt: 1.2, shown: 0.2, overlap: 3, count: 4 }),
 } satisfies Record<string, TunnelLayout>;
 
+/** 화면 폭(데스크톱 여부) → 배치 */
+export const pickLayout = (wide: boolean) => (wide ? TUNNEL_LAYOUTS.desktop : TUNNEL_LAYOUTS.mobile);
+
+/**
+ * 펼침 때만 쓰는 바깥 자리(모션 시안 인트로 5 — 고객 피드백 12/15 "형태는 그대로, 양옆으로 10장씩 퍼지고
+ * 더 넣은 카드는 펼쳐진 뒤 화면 밖으로 사라지게"). 같은 배치 규칙을 11자리까지 이어 만든 것 —
+ * 0~4자리는 원래 배치와 같고, 그 바깥은 모두 화면 밖이다
+ */
+export const SPREAD_LAYOUTS = new Map<TunnelLayout, TunnelLayout>([
+  [TUNNEL_LAYOUTS.desktop, makeLayout({ w: 1560, h: 800, cw: 320, ch: 180, grow: 1.25, tilt: 1.2, shown: 0.28, overlap: 12, count: 11 })],
+  [TUNNEL_LAYOUTS.mobile, makeLayout({ w: 360, h: 340, cw: 112, ch: 63, grow: 1.3, tilt: 1.2, shown: 0.2, overlap: 3, count: 11 })],
+]);
+
 /**
  * 움직임(고객 인터랙션 레퍼런스 16차 "곡선 배치, 자리 사이 직선 이동"):
  * 덩어리째 계속 흐르지 않고, 카드마다 다음 자리까지 한 칸씩 이동한 뒤 잠깐 머문다.
@@ -103,7 +116,7 @@ export function quadAt(l: TunnelLayout, s: number, out: Quad): Quad {
  */
 export const heroStage = {
   collapse: 1,
-  unfold: [1, 1, 1, 1, 1, 1],
+  unfold: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], // 펼침 때 좌우 10장(인트로 5)까지
   speed: 0,
   /**
    * 종이 효과(모션 시안 인트로 2·3 — 고객 피드백 12/15, premotio 참고). 0: 없음(실제 Home)
@@ -111,6 +124,10 @@ export const heroStage = {
    * 2 Wave: 1에 더해 카드가 늘 천처럼 잔잔히 물결치고, 빨리 움직일수록 물결이 커진다
    */
   paper: 0,
+  /** 흩날림(모션 시안 인트로 5): 펼칠 때 카드가 종이처럼 뒤에서 앞으로 펄럭이며 날아와 앉는다. 0: 없음 */
+  flutter: 0,
+  /** 흩어지기(모션 시안 인트로 6): 펼칠 때 화면 밖으로 날아가는 바깥 카드가 위아래로 들쭉날쭉 흩어진다. 0: 없음 */
+  scatter: 0,
   /**
    * 마우스·터치 드래그 — held 동안 끈 만큼(pending, 자리 단위) 그대로 돌고 자동 이동은 멈춘다.
    * 놓으면 마지막 속도(velocity, 자리/초)로 관성 있게 미끄러지다 자동 이동(auto 0 → 1)으로 돌아간다.
@@ -146,11 +163,13 @@ export const heroStage = {
 /**
  * 펼치기 전(모든 카드가 가운데에 겹친 상태) 맨 위에 보이는 카드의 이미지 번호 — 로딩 상자의 마지막 이미지.
  * 겹친 카드 중 가장 바깥 자리(±(n-1))가 위에 그려지고, 같은 깊이면 오른쪽 카드가 위다(HeroTunnel 그리는 순서).
- * 그래서 로딩 마지막 이미지가 펼칠 때 오른쪽 맨 끝으로 간다(고객 피드백). 그 카드의 이미지 번호는 n-1이다.
+ * 그래서 로딩 마지막 이미지가 펼칠 때 오른쪽 맨 끝으로 간다(고객 피드백). 그 카드의 이미지 번호는 n-1이다
+ * (펼침 때 바깥 카드를 더 날리면 spreadTo — 오른쪽 맨 끝 카드 번호와 같다).
  */
-export function stackTopImage(l: TunnelLayout) {
+export function stackTopImage(l: TunnelLayout, spreadTo = 0) {
   const n = l.slots.length - 1;
-  return (n - 1) % homeHeroImages.length;
+  // 펼침 때 바깥 카드를 더 날리면(spreadTo) 맨 위는 오른쪽 맨 끝으로 날아가 사라지는 카드
+  return (spreadTo > n - 1 ? spreadTo : n - 1) % homeHeroImages.length;
 }
 
 /**

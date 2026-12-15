@@ -2,9 +2,9 @@
 
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Component, useEffect, useMemo, useState, type ReactNode } from "react";
-import { abs, clamp, exp, float, max, min, mix, PI, sin, sRGBTransferOETF, texture, uniform, uv, varying, vec2, vec3, vec4 } from "three/tsl";
+import { abs, clamp, cos, exp, float, max, min, mix, PI, sin, sRGBTransferOETF, texture, uniform, uv, varying, vec2, vec3, vec4 } from "three/tsl";
 import { Mesh, MeshBasicNodeMaterial, PlaneGeometry, SRGBColorSpace, Texture, Vector2, Vector4, WebGPURenderer, type Node, type UniformNode } from "three/webgpu";
-import { clockAt, CYCLE, heroFrames, heroStage, LOW_FRAME_MS, quadAt, slotAt, START_CLOCK, TUNNEL_LAYOUTS, type Quad, type TunnelLayout } from "./tunnelStage";
+import { clockAt, CYCLE, heroFrames, heroStage, LOW_FRAME_MS, pickLayout, quadAt, slotAt, SPREAD_LAYOUTS, START_CLOCK, type Quad, type TunnelLayout } from "./tunnelStage";
 
 /**
  * 히어로 터널 카드 — Three.js(React Three Fiber) + TSL 셰이더.
@@ -30,6 +30,11 @@ function makeCard(art: UniformNode<"vec2", Vector2>, pxScale: UniformNode<"float
   const bend = uniform(0);
   const lift = uniform(0);
   const phase = uniform(0);
+  // 흩날림(heroStage.flutter, 인트로 5): rot = 카드 가운데를 축으로 도는 각도(라디안), dim = 멀리 있을 때 어두운 정도(0~1)
+  const rot = uniform(0);
+  const dim = uniform(0);
+  // 세로로 비켜 나는 거리(아트보드 px) — 인트로 6에서 화면 밖으로 날아가는 카드가 위아래로 흩어진다
+  const oy = uniform(0);
 
   // 정점: 단위 사각형을 아트보드 영역에 펴고 화면 좌표로 바로 보낸다(카메라 행렬 불필요).
   // pos(조각 셰이더가 텍스처 좌표·가장자리를 계산하는 자리)는 휘기 전 자리 그대로 두고, 그리는 자리만 휜다 —
@@ -45,7 +50,10 @@ function makeCard(art: UniformNode<"vec2", Vector2>, pxScale: UniformNode<"float
   const dx = bend.mul(sv.mul(sv));
   const curl = abs(bend).mul(0.06).mul(sv).mul(su.mul(su)).negate();
   const dy = lift.mul(sin(gu.mul(PI.mul(2.2)).add(time.mul(2.6)).add(phase))).mul(sin(gu.mul(PI))).add(curl);
-  const vertexNode = vec4(p.add(vec2(dx, dy)).div(art).mul(vec2(2, -2)).add(vec2(-1, 1)), 0, 1);
+  const mid = vec2(box.x.add(box.z).mul(0.5), box.y.add(box.w).mul(0.5));
+  const o = p.add(vec2(dx, dy)).sub(mid);
+  const turned = mid.add(vec2(0, oy)).add(vec2(o.x.mul(cos(rot)).sub(o.y.mul(sin(rot))), o.x.mul(sin(rot)).add(o.y.mul(cos(rot)))));
+  const vertexNode = vec4(turned.div(art).mul(vec2(2, -2)).add(vec2(-1, 1)), 0, 1);
 
   // 조각: 사다리꼴 안 위치 → 원근 보정 텍스처 좌표
   const cy = art.y.mul(0.5);
@@ -69,7 +77,7 @@ function makeCard(art: UniformNode<"vec2", Vector2>, pxScale: UniformNode<"float
   const lit = float(1).sub(h.div(max(quad.z, quad.w)).oneMinus().mul(0.6));
   // 앞 카드가 덮는 변 가까이 어둡게 — 카드가 한 장씩 겹쳐 놓인 느낌(앞뒤가 붙어 한 덩어리로 보이지 않게)
   const cast = shade.z.mul(exp(max(pos.x.sub(shade.x), 0).div(span).negate())).add(shade.w.mul(exp(max(shade.y.sub(pos.x), 0).div(span).negate())));
-  const face = rgb.mul(lit).mul(float(1).sub(min(cast, 0.65)));
+  const face = rgb.mul(lit).mul(float(1).sub(min(cast, 0.65))).mul(float(1).sub(dim));
 
   const material = new MeshBasicNodeMaterial({ transparent: true, depthTest: false, depthWrite: false });
   material.vertexNode = vertexNode;
@@ -79,11 +87,11 @@ function makeCard(art: UniformNode<"vec2", Vector2>, pxScale: UniformNode<"float
   // 휘려면 면이 잘게 나뉘어 있어야 한다(가로 24 × 세로 12칸)
   const mesh = new Mesh(new PlaneGeometry(1, 1, 24, 12), material);
   mesh.frustumCulled = false;
-  return { mesh, box, quad, shift, shade, taps, bend, lift, phase, image: -1, depth: 0, s: 0, prevX: NaN, bx: 0, bv: 0 };
+  return { mesh, box, quad, shift, shade, taps, bend, lift, phase, rot, dim, oy, image: -1, depth: 0, s: 0, prevX: NaN, bx: 0, bv: 0 };
 }
 
 /** 카드 묶음과 매 프레임 갱신 — React 바깥의 일반 객체로 두어 프레임마다 값을 바꾼다 */
-function createTunnel(layout: TunnelLayout, textures: Texture[]) {
+function createTunnel(layout: TunnelLayout, textures: Texture[], spreadTo = 0) {
   const n = layout.slots.length - 1; // 바깥(화면 밖) 자리 번호
   const count = 2 * n; // 화면 안 카드 + 들어오고 나가는 1장
   const [cxL, cxR, ch] = layout.slots[0];
@@ -95,7 +103,23 @@ function createTunnel(layout: TunnelLayout, textures: Texture[]) {
   const cards: Card[] = Array.from({ length: count }, () => makeCard(art, pxScale, span, time, textures[0]));
   cards.forEach((card, j) => (card.phase.value = j * 1.7));
   const q: Quad = [0, 0, 0, 0], q2: Quad = [0, 0, 0, 0], c: Quad = [0, 0, 0, 0], fold: Quad = [0, 0, 0, 0];
-  const order = cards.slice(); // 그리는 순서(가운데에서 먼 카드가 위)
+  // 펼침 때만 나오는 바깥 카드(spreadTo — 인트로 5): 오른쪽 n ~ spreadTo, 왼쪽 n+1 ~ spreadTo자리.
+  // 겹친 자리에서 함께 날아가 화면 밖 자리에 닿으면 사라진다(펼친 뒤 흐름에는 없음)
+  const wide = SPREAD_LAYOUTS.get(layout) ?? layout;
+  const extras: Card[] = [];
+  for (let k = n; k <= spreadTo; k++) {
+    for (const side of [1, -1]) {
+      if (side < 0 && k === n) continue; // 왼쪽 n자리는 원래 카드가 있다
+      const card = makeCard(art, pxScale, span, time, textures[0]);
+      card.s = side * k;
+      card.image = (((side * k) % textures.length) + textures.length) % textures.length;
+      for (const tap of card.taps) tap.value = textures[card.image];
+      card.phase.value = k * 2.3 + side;
+      card.mesh.visible = false;
+      extras.push(card);
+    }
+  }
+  const order = [...cards, ...extras]; // 그리는 순서(가운데에서 먼 카드가 위)
   const byDepth = (a: Card, b: Card) => a.depth - b.depth;
   const byPlace = (a: Card, b: Card) => a.s - b.s;
   const row = cards.slice(); // 왼쪽 → 오른쪽 순서
@@ -103,12 +127,39 @@ function createTunnel(layout: TunnelLayout, textures: Texture[]) {
     const v = Math.min(1, Math.max(0, x));
     return v * v * (3 - 2 * v);
   };
+  // 흩날림(인트로 5 — 고객 피드백 12/15 "종이가 흩날리듯 뒤에서 앞으로", "고무처럼 촐랑대지 말고 종이처럼"):
+  // 종이는 물결치거나 여러 번 출렁이지 않는다 — 판째로 한쪽으로 기운 채 살짝 뒤로 물러났다가
+  // 보는 쪽으로 미끄러지듯 날아오며 한 번에 천천히 펴져 제자리에 앉는다(왕복·넘침 없음).
+  // 모든 값이 출발(e = 0)과 도착(e = 1)에서 0이라 로딩 상자·제자리와 이음매가 없다. c(사다리꼴)를 고친다
+  const fly = (card: Card, s: number, step: number, e: number) => {
+    let flap = 0, spin = 0, shade = 0;
+    if (heroStage.flutter && e > 0 && e < 1) {
+      const far = Math.min(1.2, 0.2 + step / n); // 바깥 카드일수록 크게
+      const dir = s < 0 ? -1 : 1;
+      const air = Math.sin(Math.PI * e) * (1 - e); // 앞쪽에서 커졌다가 한 번에 잦아듦(되돌아 넘치지 않음)
+      const zoom = 1 - 0.45 * air; // 멀리(작게) → 제 크기
+      flap = 0.6 * far * air; // 바깥쪽 변이 멀어진 채(사다리꼴) 날아오다 정면으로 펴짐
+      spin = dir * 0.16 * far * air; // 바깥쪽으로 살짝 기운 채 날아오다 바로 섬
+      shade = 1.1 * air;
+      const mx = (c[0] + c[1]) / 2;
+      const half = ((c[1] - c[0]) / 2) * zoom * (1 - 0.3 * flap);
+      c[0] = mx - half;
+      c[1] = mx + half;
+      // 바깥쪽 변(왼쪽 카드는 왼변)이 멀어진다 — 판이 돌아간 원근
+      const near = 1 + flap * 0.35, away = 1 - flap * 0.35;
+      c[2] *= zoom * (dir < 0 ? away : near);
+      c[3] *= zoom * (dir < 0 ? near : away);
+    }
+    card.rot.value = spin;
+    card.dim.value = shade;
+  };
   let clock = START_CLOCK; // 자동 이동 시간(한 칸 = 1) — 처음 머묾 없이 바로 이동
   let pos = 0; // 지금 자리 위치(자리 단위)
   let resync = false;
 
   return {
     cards,
+    extras,
     update(delta: number, widthPx: number) {
       const dt = Math.min(delta, 0.1);
       const drag = heroStage.drag;
@@ -171,6 +222,7 @@ function createTunnel(layout: TunnelLayout, textures: Texture[]) {
         const step = Math.round(a);
         const e = step >= n ? 1 : heroStage.unfold[step];
         for (let m = 0; m < 4; m++) c[m] = fold[m] + (q[m] - fold[m]) * e;
+        fly(card, s, step, e);
         const [xL, xR, hL, hR] = c;
         card.quad.value.set(xL, xR, hL, hR);
 
@@ -203,9 +255,44 @@ function createTunnel(layout: TunnelLayout, textures: Texture[]) {
         }
         card.bend.value = card.bx;
         card.lift.value = paper === 2 ? hm * 0.006 + Math.abs(card.bx) * 0.175 : 0; // Wave 물결 높이(12/15 절반으로 줄임)
+        if (heroStage.flutter && e > 0 && e < 1) {
+          // 공기를 받아 한 방향으로만 살짝 휜 채 날아오다 펴진다(물결·왕복 없음)
+          card.bend.value += -Math.sign(s || 1) * hm * 0.035 * Math.sin(Math.PI * e) * (1 - e);
+        }
         card.s = s;
         card.depth = a + (s > 0 ? 1e-4 : 0); // 같은 깊이면 오른쪽 카드가 위(겹쳐 있을 때 맨 위 = 로딩 마지막 이미지, stackTopImage)
       });
+
+      // 펼침 때만 나오는 바깥 카드: 겹친 자리 → 화면 밖 자리로 날아가고, 다 날아가면(또는 펼침이 없으면) 숨긴다
+      for (const card of extras) {
+        const k = Math.abs(card.s);
+        const e = heroStage.unfold[k] ?? 1;
+        card.mesh.visible = e < 1;
+        if (e >= 1) continue;
+        quadAt(wide, card.s, q);
+        for (let m = 0; m < 4; m++) c[m] = fold[m] + (q[m] - fold[m]) * e;
+        fly(card, card.s, k, e);
+        // 흩어지기(인트로 6 — 고객 피드백 12/15 "일직선으로 없어지지 말고 위아래로 들쭉날쭉 날아가게"):
+        // 카드마다 정해진 높이(위·아래 번갈아, 크기 제각각)로 비켜 나며 그쪽으로 기울어 날아간다
+        if (heroStage.scatter) {
+          const seed = Math.sin(k * 12.9898 + card.s * 78.233) * 43758.5453;
+          const rnd = seed - Math.floor(seed); // 0~1, 카드마다 고정
+          const up = (k + (card.s > 0 ? 0 : 1)) % 2 ? -1 : 1;
+          const reach = up * layout.h * (0.11 + 0.2 * rnd); // 화면 높이의 11~31%(12/15 절반으로 줄임)
+          const go = 1 - (1 - e) * (1 - e); // 옆으로 빠지기 전에 위아래로 먼저 벌어진다
+          card.oy.value = reach * go;
+          card.rot.value += up * Math.sign(card.s) * (0.05 + 0.2 * rnd) * Math.sin(Math.PI * e);
+        } else card.oy.value = 0;
+        const [xL, xR, hL, hR] = c;
+        card.quad.value.set(xL, xR, hL, hR);
+        const hm = Math.max(hL, hR);
+        card.box.value.set(Math.min(xL, xR) - 4, cy - hm / 2 - 4, Math.max(xL, xR) + 4, cy + hm / 2 + 4);
+        card.shift.value = 0; // (세로로 비켜 남은 정점에서만 — 그림 영역은 그대로)
+        card.shade.value.set(-1e4, 1e4, 0, 0);
+        card.bend.value = heroStage.flutter ? -Math.sign(card.s) * hm * 0.035 * Math.sin(Math.PI * e) * (1 - e) : 0;
+        card.lift.value = 0;
+        card.depth = k + (card.s > 0 ? 1e-4 : 0); // 겹쳐 있을 때 오른쪽 맨 끝 카드가 맨 위(로딩 마지막 이미지)
+      }
 
       // 접촉 그림자: 왼쪽·오른쪽 이웃이 이 카드보다 앞이면 그 이웃의 맞닿은 변에서 이 카드 쪽으로 어둡게
       row.sort(byPlace);
@@ -216,10 +303,10 @@ function createTunnel(layout: TunnelLayout, textures: Texture[]) {
       });
       // 바깥 카드가 앞(위)에 오게 그린다
       order.sort(byDepth);
-      for (let i = 0; i < count; i++) order[i].mesh.renderOrder = i;
+      for (let i = 0; i < order.length; i++) order[i].mesh.renderOrder = i;
     },
     dispose() {
-      cards.forEach((card) => {
+      [...cards, ...extras].forEach((card) => {
         card.mesh.geometry.dispose();
         (card.mesh.material as MeshBasicNodeMaterial).dispose();
       });
@@ -227,12 +314,12 @@ function createTunnel(layout: TunnelLayout, textures: Texture[]) {
   };
 }
 
-function Tunnel({ layout, textures, active, low }: { layout: TunnelLayout; textures: Texture[]; active: boolean; low: boolean }) {
+function Tunnel({ layout, textures, active, low, spreadTo }: { layout: TunnelLayout; textures: Texture[]; active: boolean; low: boolean; spreadTo: number }) {
   const size = useThree((s) => s.size);
   const dpr = useThree((s) => s.viewport.dpr);
   const invalidate = useThree((s) => s.invalidate);
   const advance = useThree((s) => s.advance);
-  const tunnel = useMemo(() => createTunnel(layout, textures), [layout, textures]);
+  const tunnel = useMemo(() => createTunnel(layout, textures, spreadTo), [layout, textures, spreadTo]);
   useEffect(() => () => tunnel.dispose(), [tunnel]);
 
   // 미리 디코딩된 이미지를 준비되는 대로 한 프레임에 한 장씩 GPU에 올린다 — 여러 장을 한 프레임에 올리면
@@ -311,7 +398,7 @@ function Tunnel({ layout, textures, active, low }: { layout: TunnelLayout; textu
 
   return (
     <>
-      {tunnel.cards.map((card, i) => (
+      {[...tunnel.cards, ...tunnel.extras].map((card, i) => (
         <primitive key={i} object={card.mesh} />
       ))}
     </>
@@ -395,7 +482,8 @@ class Fallback extends Component<{ children: ReactNode }, { failed: boolean }> {
   }
 }
 
-export default function HeroTunnel() {
+/** spreadTo: 펼침 때 양옆으로 날리는 카드 수(모션 시안 인트로 5 — 10). 0이면 화면에 보이는 카드만 */
+export default function HeroTunnel({ spreadTo = 0 }: { spreadTo?: number }) {
   const [wide, setWide] = useState<boolean | null>(null);
   const [active, setActive] = useState(true);
   const [low, setLow] = useState(heroStage.lowPower);
@@ -455,7 +543,7 @@ export default function HeroTunnel() {
         return renderer;
       }}
     >
-      <Tunnel layout={wide ? TUNNEL_LAYOUTS.desktop : TUNNEL_LAYOUTS.mobile} textures={textures} active={active} low={low > 0} />
+      <Tunnel spreadTo={spreadTo} layout={pickLayout(wide)} textures={textures} active={active} low={low > 0} />
     </Canvas>
     </Fallback>
   );

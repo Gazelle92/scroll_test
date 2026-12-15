@@ -8,7 +8,7 @@ import { cutAt, cutEdge, LOADING_CUTS } from "@/lib/imageCut";
 import { warmCache } from "@/lib/warmCache";
 import { arrivedByNavigation } from "@/lib/appState";
 import { applyIntroStyle, introLoading, readIntroStyle, type IntroStyle } from "./introStyles";
-import { FRAME_MS, heroFrames, heroStage, LOW_FRAME_MS, stackTopImage, TUNNEL_LAYOUTS } from "./tunnelStage";
+import { FRAME_MS, heroFrames, heroStage, LOW_FRAME_MS, pickLayout, stackTopImage, TUNNEL_LAYOUTS } from "./tunnelStage";
 import { FOLLOW_REST, FRAG, GLOW_INTRO_END, GLOW_KEYS as KEYS, GLOW_RISE, GLOW_START, GLOW_STILL, VERT, glowAt, type GlowParams } from "./glowShader";
 
 /**
@@ -140,24 +140,31 @@ function createGlow(canvas: HTMLCanvasElement) {
  * 마지막 이미지가 먼저 오른쪽 끝으로 가며 나머지가 뒤따라 짝 펼쳐진다(덩어리째 움직이지 않음, 투명도 변화 없음).
  * 다 펼쳐지면 자동 이동 속도를 0에서 부드럽게 올린다. 셰이더(HeroTunnel)가 heroStage 값을 매 프레임 읽는다.
  */
-function unfoldCards(stage: HTMLElement, tl: gsap.core.Timeline, at: number, outer: number) {
-  const dur = SPREAD_DURATION;
-  const gap = SPREAD_GAP;
+function unfoldCards(stage: HTMLElement, tl: gsap.core.Timeline, at: number, outer: number, opts: SpreadOpts = {}) {
+  // scale: 펼침 전체 길이 배율. centerWithAll: 가운데 카드가 마지막에 혼자 나오지 않고 처음부터 함께 출발해
+  // 다른 카드가 다 펼쳐질 때까지 천천히(약 절반 빠르기) 나타난다(고객 피드백 12/15 — 인트로 5)
+  const scale = opts.scale ?? 1;
+  const dur = SPREAD_DURATION * scale;
+  // 카드가 많으면(촘촘한 터널) 시간차를 나눠 전체 펼침 길이는 기존(바깥 4장)과 같게
+  const gap = SPREAD_GAP * scale * Math.min(1, 4 / outer);
   const ease = spreadEase;
   tl.set(stage, { opacity: 1 }, at);
   const steps = { ...heroStage.unfold }; // GSAP이 배열 칸을 직접 바꾸도록 객체로 감싼다
   for (let step = 0; step <= outer; step++) {
+    const together = opts.centerWithAll && step === 0;
     tl.fromTo(
       steps,
       { [step]: 0 },
-      { [step]: 1, duration: dur, ease, onUpdate: () => (heroStage.unfold[step] = steps[step]) },
-      at + (outer - step) * gap,
+      { [step]: 1, duration: together ? dur + outer * gap : dur, ease, onUpdate: () => (heroStage.unfold[step] = steps[step]) },
+      together ? at : at + (outer - step) * gap,
     );
   }
   // 다 펼쳐지고 0.5초 뒤 카드가 움직이기 시작한다. 한 칸 이동 곡선은 출발이 아주 느려 처음 약 0.3초는
   // 움직임이 눈에 띄지 않으므로, 그만큼 앞당겨 시작한다(속도는 바로 1 — 곡선이 부드럽게 출발시킨다)
   tl.call(startSliding, [0], at + outer * gap + dur * 0.7 + SLIDE_DELAY - 0.3);
 }
+
+type SpreadOpts = { scale?: number; centerWithAll?: boolean };
 
 /** 자동 이동 속도를 0 → 1로 올린다(짧은 가속 구간이 있어 출발이 튀지 않음) */
 function startSliding(duration: number) {
@@ -182,10 +189,11 @@ const posterStyle = {
 
 /**
  * skipOnNav: 사이트 안에서 페이지를 옮겨 왔으면(첫 화면이 아니면) 로딩 인트로 없이 바로 펼쳐진 상태로 시작(모션 시안 /1 ~ /8)
- * introStyle: 인트로 스타일 기본값(1 기존 · 2 Paper · 3 Wave · 4 Count · 5 Deal — introStyles.ts). 주소 ?intro=로 바꿀 수 있다.
+ * spreadTo: 펼침 때 양옆으로 날리는 카드 수(인트로 5 — 10, 화면 밖 카드는 날아가 사라짐) — 펼침 시간차·맨 위 이미지 계산용(Hero가 HeroTunnel과 같은 값을 넘긴다)
+ * introStyle: 인트로 스타일 기본값(1 기존 · 2 Paper · 3 Wave · 4 Deal · 5 Flutter · 6 Scatter — introStyles.ts). 주소 ?intro=로 바꿀 수 있다.
  *   실제 Home(/)은 1(이 속성을 넘기지 않는다)
  */
-export function HeroIntro({ children, skipOnNav = false, introStyle }: { children: ReactNode; skipOnNav?: boolean; introStyle?: IntroStyle }) {
+export function HeroIntro({ children, skipOnNav = false, introStyle, spreadTo = 0 }: { children: ReactNode; skipOnNav?: boolean; introStyle?: IntroStyle; spreadTo?: number }) {
   const pathname = usePathname();
   // 서버 렌더·첫 진입은 true. skipOnNav면 사이트 안 이동일 때 건너뛴다
   const [intro] = useState(() => !played && !(skipOnNav && arrivedByNavigation(pathname)));
@@ -217,8 +225,8 @@ export function HeroIntro({ children, skipOnNav = false, introStyle }: { childre
     let glowT = 0;
     let glowRate = 1;
     // 화면에 보이는 가장 바깥 카드 번호(데스크톱 4, 모바일 3) — 펼침 시간차 계산
-    const layout = window.matchMedia("(min-width: 1024px)").matches ? TUNNEL_LAYOUTS.desktop : TUNNEL_LAYOUTS.mobile;
-    const outer = layout.slots.length - 2;
+    const layout = pickLayout(window.matchMedia("(min-width: 1024px)").matches);
+    const outer = Math.max(spreadTo, layout.slots.length - 2); // 펼침 때 더 날리는 카드까지(인트로 5)
     let glowEnd = intro && !reduced ? MIN_LOADING_MS / 1000 : GLOW_INTRO_END;
     let glowFixed = !(intro && !reduced);
     // 좌우 분리(sp)는 스프링으로 따라가게 해 젤리처럼 늦게 늘어나고, 합쳐질 때 버티다 쫀득하게 달라붙는다
@@ -438,7 +446,7 @@ export function HeroIntro({ children, skipOnNav = false, introStyle }: { childre
       const orange = getComputedStyle(document.documentElement).getPropertyValue("--color-brand").trim();
       // 컷 순서: 맨 위에 겹칠 카드 이미지(top)의 다음 장부터 나머지 14장을 차례로 돌고(컷이 더 많으면 처음부터 반복),
       // 펼치기 직전 한 박자는 top이다(셰이더 카드가 이어받음)
-      const top = stackTopImage(layout);
+      const top = stackTopImage(layout, spreadTo);
       const pool = Array.from({ length: frames.length - 1 }, (_, i) => (top + 1 + i) % frames.length);
       // 이미지와 주황 상자를 캔버스 한 장에 그린다 — 레이어를 겹쳐 합성하면 상자 가장자리에 검은 선이 비쳤다.
       // 주황 상자는 lighten 합성(이미지의 밝은 부분만 비침)이고 진행률만큼 왼쪽부터 걷힌다.
@@ -532,7 +540,7 @@ export function HeroIntro({ children, skipOnNav = false, introStyle }: { childre
           look.cleanup();
         } else {
           const t = tl;
-          look.spread(t, (at) => unfoldCards(cards, t, at, outer));
+          look.spread(t, (at) => unfoldCards(cards, t, at, outer, look.spreadOpts));
         }
         tl.fromTo(header, { opacity: 0 }, { opacity: 1, duration: 0.8, ease: "none" }, reduced ? 0.3 : look.headerAt);
       };
@@ -600,7 +608,7 @@ export function HeroIntro({ children, skipOnNav = false, introStyle }: { childre
       window.removeEventListener("pointermove", onMove);
       document.documentElement.removeEventListener("pointerleave", onLeave);
     };
-  }, [intro, introStyle]);
+  }, [intro, introStyle, spreadTo]);
 
   // 로딩 중에는 스크롤을 잠근다
   useEffect(() => {

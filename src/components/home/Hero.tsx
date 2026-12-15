@@ -1,8 +1,9 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { useState } from "react";
 import { HeroIntro } from "./HeroIntro";
-import type { IntroStyle } from "./introStyles";
+import { readIntroStyle, type IntroStyle } from "./introStyles";
 
 /** 셰이더 카드(Three.js)는 브라우저에서만, 첫 화면 HTML과 따로 받는다 */
 const HeroTunnel = dynamic(() => import("./HeroTunnel"), { ssr: false });
@@ -19,11 +20,14 @@ const HeroTunnel = dynamic(() => import("./HeroTunnel"), { ssr: false });
  * 카드 터널 무대는 시안 비율(데스크톱 1560×800, 모바일 360×340) 그대로 가로 100%로 세로 가운데에 놓는다.
  */
 export function Hero({ skipIntroOnNav = false, introStyle }: { skipIntroOnNav?: boolean; introStyle?: IntroStyle } = {}) {
+  // 인트로 5(Flutter)는 펼칠 때 양옆으로 10장씩 날리고, 화면 밖 카드는 날아가 사라진다(고객 피드백 12/15 — 배치는 그대로).
+  // 주소 ?intro=도 반영 — 카드(HeroTunnel)는 브라우저에서만 그려 서버 HTML과 어긋나지 않는다
+  const [spreadTo] = useState(() => ((introStyle ? readIntroStyle(introStyle) : 1) >= 5 ? 10 : 0)); // 5·6
   return (
     <section data-hero data-hero-zone aria-label="MediaALT 작업 이미지" className="relative h-svh touch-pan-y overflow-hidden bg-black select-none">
-      <HeroIntro skipOnNav={skipIntroOnNav} introStyle={introStyle}>
+      <HeroIntro skipOnNav={skipIntroOnNav} introStyle={introStyle} spreadTo={spreadTo}>
         <div className="relative aspect-hero-m lg:aspect-hero">
-          <HeroTunnel />
+          <HeroTunnel spreadTo={spreadTo} />
         </div>
       </HeroIntro>
     </section>
